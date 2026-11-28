@@ -1,0 +1,38 @@
+# Decisions Log
+
+Status: CLOSED = decided, do not change without user approval. OPEN = must be decided by the user (ask; do not pick silently). VERIFY = default chosen, must be confirmed by a spike or benchmark and recorded here.
+
+| ID | Topic | Status | Decision / default | Evidence / owner |
+|---|---|---|---|---|
+| D-001 | Job queue on Windows | VERIFY | Celery + Redis via `ExecutionBackend`. Celery lacks official Windows support (needs solo/threads pool). Spike S1 decides. Fallbacks: worker in WSL2, or alternative queue (Dramatiq/arq/DB queue). | Spike S1 |
+| D-002 | Heavy stack (Docker, PostgreSQL, Redis) | CLOSED for v1 | Accepted for first release. Keep repositories + `ExecutionBackend` so SQLite + DB queue stays possible for Tauri later. JSONB via `JSON().with_variant(JSONB,"postgresql")`. | User |
+| D-003 | Python environments | CLOSED | Separate venv per ASR, OCR, local-translation worker (CUDA/cuDNN conflicts). Verify versions in Phase 0; do not guess. | Spike S2 |
+| D-004 | Time unit | CLOSED | Integer milliseconds, `_ms` suffix, BIGINT. | Architecture |
+| D-005 | Default translation provider (cloud) | OPEN | Ask user. Interface must support several. | User |
+| D-006 | Preview rendering | CLOSED | Playback uses generated H.264/AAC proxy. Subtitle preview rendered from ASS (JASSUB or verified equivalent) so it matches export. | Spike S4 |
+| D-007 | Local API security | CLOSED | Per-launch token + Origin/Host validation + loopback bind. | Architecture |
+| D-008 | Undo/redo | CLOSED | Client operation stack replays inverse ops via API; server keeps entry versions. | Architecture |
+| D-009 | Local translation model/runtime | OPEN | Ask user (model + runtime, e.g. a local inference server). Must not run concurrently with ASR on 6 GB VRAM by default. | User |
+| D-010 | Default Whisper model/compute type | VERIFY | By detected VRAM (see AI_PIPELINE v2). Phase 2 benchmark decides. | Spike S5 / Phase 2 |
+| D-011 | UI language | CLOSED | Vietnamese default, English available. | User-facing |
+| D-012 | Subtitle style defaults | VERIFY | See `SUBTITLE_STYLE_RULES.md`. Tune with real samples. | Phase 5 |
+| D-013 | Hard-sub export strategy for very long files | OPEN | Single render vs segmented render + concat. Decide after measuring in Phase 5/6. | Phase 5/6 |
+| D-014 | Font set for Vietnamese ASS rendering | OPEN | Pick licensed fonts with full diacritic coverage; record license. | Phase 5 |
+| D-020 | Short-clip duration range | OPEN | Ask user for min / target / max clip length and padding. Until then, expose as settings with no hardcoded default beyond a placeholder the user must confirm. | User |
+| D-021 | Timeline reference | CLOSED | Each episode has its own timeline starting at 0 ms. Earlier "project timeline" wording means the episode timeline. Clips never cross episodes in this release. | Architecture |
+| D-022 | Auto-split authority | CLOSED | Proposals only; user reviews, adjusts and approves. Only approved clips are exported for publishing. | Product |
+| D-023 | Part label wording and naming template | OPEN | Default `Phần {part}/{total}`, configurable; ask the user to confirm wording (Phần / Tập) and file naming. | User |
+| D-024 | Series import shape | CLOSED | Support both a folder of episode files and a single long file. | User |
+| D-025 | Coding tool and agent configuration | CLOSED | Development uses the Google Antigravity IDE. Rules in `AGENTS.md` + `.agents/rules/`, skills in `.agents/skills/`. User keeps permission preset at Default or Request Review (no Turbo). | User |
+| D-016 | Orientation/framing | CLOSED | Output aspect ratio and orientation equal the source. No crop, reframe or pad. Resolution defaults to source; presets may cap it without changing aspect. | User |
+| D-017 | Target social platforms for presets | OPEN | Ask user which platforms. Until then use generic presets. Agent verifies current official specs and records source/date. | User |
+| D-018 | Rights and sourcing | CLOSED | No URL downloading, no auto watermark removal, no auto-posting; per-project rights note only. | Product |
+| D-019 | Primary output | CLOSED | Hard-sub MP4 with original audio is the primary deliverable; soft-mux/SRT/ASS secondary. | User |
+| D-015 | Import of existing external subtitles | CLOSED | Supported as separate source track. | PRD v2 |
+
+## Assumptions recorded by the product owner side
+- Target machine: Windows laptop with an NVIDIA GPU of roughly 6 GB VRAM (assumed from the blueprint; the application must detect GPU/VRAM at runtime and never hardcode it).
+- Personal use. No URL downloading from video platforms.
+
+## Log
+(Agents append dated entries here.)

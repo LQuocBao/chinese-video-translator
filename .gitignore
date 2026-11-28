@@ -1,0 +1,91 @@
+# Python & virtual environments
+.venv/
+venv/
+env/
+venvs/
+.venvs/
+*_venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node.js & Next.js
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Build outputs
+build/
+dist/
+target/
+src-tauri/target/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local storage, runtime data & logs
+data/
+storage/
+runtime/
+tmp/
+temp/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Media files (video & audio)
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.wmv
+*.flv
+*.webm
+*.m4v
+*.wav
+*.mp3
+*.aac
+*.flac
+*.m4a
+*.ogg
+
+# AI model weights & caches
+models/
+model_cache/
+.cache/
+.huggingface/
+.paddleocr/
+.paddlex/
+*.pt
+*.pth
+*.bin
+*.onnx
+*.safetensors
+*.gguf
+
+# IDE & OS files
+.vscode/
+.idea/
+.vs/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
