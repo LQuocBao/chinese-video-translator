@@ -13,6 +13,7 @@ from app.models.entities import Episode, JobEvent, MediaFile, ProcessingJob, Pro
 from app.providers.execution.base import ExecutionBackend
 from app.providers.media.ffmpeg import check_disk_preflight
 from app.schemas.jobs import ASRJobRequest
+from app.schemas.ocr_fusion import OCRJobRequest
 
 
 class JobService:
@@ -176,6 +177,87 @@ class JobService:
             self._db.refresh(job)
         return jobs
 
+    def enqueue_ocr_jobs(
+        self,
+        project_id: uuid.UUID,
+        request: OCRJobRequest,
+    ) -> list[ProcessingJob]:
+        project = self._db.get(Project, project_id)
+        if project is None:
+            raise AppError(
+                "NOT_FOUND",
+                "Project not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        check_disk_preflight(self._settings.data_root_dir, self._settings.min_free_disk_mb)
+
+        stmt = (
+            select(Episode)
+            .where(Episode.project_id == project_id)
+            .order_by(Episode.episode_index.asc())
+        )
+        if request.episode_ids:
+            stmt = stmt.where(Episode.id.in_(request.episode_ids))
+        episodes = list(self._db.scalars(stmt).all())
+        if not episodes:
+            raise AppError(
+                "VALIDATION_ERROR",
+                "No episodes found for OCR.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+
+        jobs: list[ProcessingJob] = []
+        for ep in episodes:
+            if ep.source_media_id is None:
+                raise AppError(
+                    "VALIDATION_ERROR",
+                    f"Episode {ep.episode_index} ({ep.label}) has no source media imported.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
+            cfg = {
+                "episode_id": str(ep.id),
+                "source_media_id": str(ep.source_media_id),
+                "profile": request.profile,
+                "roi_mode": request.roi_mode,
+                "custom_roi": request.custom_roi.model_dump() if request.custom_roi else None,
+                "min_confidence": request.min_confidence,
+                "language": request.language,
+                "segment_ms": request.segment_ms,
+            }
+            job = ProcessingJob(
+                project_id=project_id,
+                episode_id=ep.id,
+                job_type="ocr",
+                status="queued",
+                progress_percent=0.0,
+                current_stage="queued",
+                settings=cfg,
+            )
+            self._db.add(job)
+            self._db.flush()
+
+            task_id = self._execution.enqueue(
+                "worker.ocr.run_episode",
+                kwargs={"job_id": str(job.id)},
+                queue="ocr",
+            )
+            job.settings = {**job.settings, "backend_task_id": task_id}
+            self._append_event(
+                job.id,
+                "job_queued",
+                f"Queued OCR job for episode {ep.episode_index}.",
+                stage="queued",
+                progress_percent=0.0,
+                payload={"task_id": task_id, "episode_id": str(ep.id)},
+            )
+            jobs.append(job)
+
+        self._db.commit()
+        for job in jobs:
+            self._db.refresh(job)
+        return jobs
+
     def get_job(self, job_id: uuid.UUID) -> ProcessingJob:
         job = self._db.get(ProcessingJob, job_id)
         if job is None:
@@ -220,6 +302,7 @@ class JobService:
             "analyze": ("worker.media.analyze", "media"),
             "proxy": ("worker.media.generate_proxy", "media"),
             "asr": ("worker.asr.run_episode", "asr"),
+            "ocr": ("worker.ocr.run_episode", "ocr"),
         }
         if job.job_type not in task_map:
             raise AppError(

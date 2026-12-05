@@ -21,7 +21,14 @@
 | UAT-2.1 | Nhập 1 video tiếng Trung (đường dẫn có dấu tiếng Việt/Trung và dấu cách) | Hệ thống phân tích đúng thời lượng, kích thước hiển thị (kể cả video quay dọc bị xoay metadata), không làm thay đổi tệp gốc. | [ ] |
 | UAT-2.2 | Chạy tạo Proxy & chạy nhận diện giọng nói ASR trên RTX 4050 | Tiến độ hiển thị thật theo từng đoạn, tạo track `Lời thoại (ASR)` tách biệt với các dòng tiếng Trung đúng mốc thời gian; không sinh ảo giác khi im lặng. | [ ] |
 
-*(Các mục UAT của Phase 3, 4, 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành từng phase.)*
+### Từ Phase 3 — OCR & Đối chiếu (Fusion)
+| Mã | Kịch bản kiểm tra | Kết quả mong đợi | Trạng thái (Bạn tích khi test) |
+|---|---|---|---|
+| UAT-3.1 | Chạy OCR trên video có chữ tiếng Trung trên hình (chọn ROI `bottom_band` hoặc `full_frame`) | Tạo track `Chữ trên màn hình (OCR)` tách biệt với `Lời thoại (ASR)`; chữ lặp nhiều khung hình được gom thành 1 dòng hiển thị; watermark/logo tĩnh bị gắn cờ riêng. | [ ] |
+| UAT-3.2 | Chạy đối chiếu Fusion giữa ASR & OCR, sau đó duyệt xác nhận 1 cặp trùng lặp | Gợi ý cặp `likely_duplicate` rõ ràng; **không** xóa bản ghi gốc ở cả 2 track ASR và OCR. | [ ] |
+| UAT-3.3 | Nhập 1 tệp phụ đề ngoài `.srt`/`.ass` (UTF-8 hoặc GBK) hoặc trích xuất phụ đề mềm nhúng trong video | Tạo track phụ đề nguồn riêng (`imported` / `embedded`) hiển thị đúng chữ tiếng Trung và mốc thời gian. | [ ] |
+
+*(Các mục UAT của Phase 4, 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành từng phase.)*
 
 ---
 

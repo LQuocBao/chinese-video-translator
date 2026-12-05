@@ -96,6 +96,11 @@ uv run celery -A video_worker.celery_app worker --pool=solo --loglevel=INFO -Q m
 Set-Location workers\asr_worker
 uv sync --dev --python 3.12
 uv run celery -A asr_worker.celery_app worker --pool=solo --loglevel=INFO -Q asr
+
+# Isolated OCR GPU worker (PaddleOCR + CUDA 12.6, Python 3.11)
+Set-Location workers\ocr_worker
+uv sync --dev --python 3.11
+uv run celery -A ocr_worker.celery_app worker --pool=solo --loglevel=INFO -Q ocr
 ```
 
 ### 6. Start the Next.js web app
