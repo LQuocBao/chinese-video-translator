@@ -1,30 +1,30 @@
 # Progress
 
-Current phase: 1 — Foundation (complete — waiting at Phase 1 Gate for user approval before Phase 2)
+Current phase: 2 — Media and ASR (complete — waiting at Phase 2 Gate for user approval before Phase 3)
 
 ## Done
 - Phase 0 complete & committed (`c9ad431`): spikes S1–S5 passed on RTX 4050 (6 GB), `.env.example` created.
-- Phase 1 Foundation complete & verified:
-  - Monorepo scaffold: `docker-compose.yml`, `services/api/`, `workers/video_worker/`, `apps/web/`, `packages/contracts/errors.md`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`.
-  - Backend FastAPI (`/api/v1`): per-launch `X-App-Token` + `Origin`/`Host` middleware, uniform error envelope, `/health`, `/system/capabilities`, Project CRUD (archive default, single projects auto-create Episode 1).
-  - SQLAlchemy 2.x models & Alembic migration `0001_initial_schema` covering v1–v4 tables (`episodes`, `episode_id`, `clips`, `split_runs`, `PortableJSON`, BIGINT `_ms`, DB check constraints).
-  - `LocalFilesystemStorage` (Unicode/space safe, path traversal blocked) & `ExecutionBackend` + `CeleryExecutionBackend` + `workers/video_worker`.
-  - Frontend Next.js App Router (strict TS, Tailwind v4, vi/en i18n, light/dark themes, server-side token proxy, Dashboard health + Project CRUD).
-  - Created unified user testcase file `docs/USER_ACCEPTANCE_TEST.md` and updated `README.md` & `AGENTS.md`.
-- All Phase 1 checks green:
-  - API: `ruff check .` (0), `ruff format --check .` (0), `mypy app` (0 issues in 33 files), `pytest -v` (15/15 passed).
-  - Worker: `ruff check .` (0).
-  - Web: `tsc --noEmit` (0), `eslint .` (0), `vitest run` (2/2 passed), `next build` (0).
-  - Live integration smoke test: `docker compose up -d` (`postgres=healthy`, `redis=healthy`), Alembic `upgrade -> downgrade -> upgrade` on PostgreSQL 16, live FastAPI + Celery worker (`smoke@MSI`), `401` without token, `/health` `ok` (`workers_online=1`), `/system/capabilities` (FFmpeg 9.1 + RTX 4050), live Project create/list/cleanup (`LIVE_SMOKE_PASS=true`).
+- Phase 1 complete & committed (`d605a7b`): monorepo foundation, Docker Compose Postgres/Redis, FastAPI + security middleware, Alembic v1–v4 migration, Storage, ExecutionBackend/Celery, Next.js shell, CI, UAT doc.
+- Phase 2 Media & ASR complete & verified:
+  - Media wrappers (`services/api/app/providers/media/`): argument-array `ffprobe` (display dimensions after rotation/SAR, audio & subtitle streams, VFR), `ffmpeg` (16 kHz mono WAV extraction, audio chunk slicing, H.264/AAC `+faststart` proxy, streaming waveform JSON, sparse thumbnails), `escape_ffmpeg_filter_path`, `check_disk_preflight`.
+  - ASR domain (`services/api/app/providers/asr/`): provider-neutral `ASRProvider`, `plan_audio_chunks`, `to_absolute_segment` (`_ms`), `detect_asr_flags` (low confidence + hallucination detection), `reconcile_chunk_segments` (overlap boundary dedup with provenance).
+  - API routes: local media import (restricted to `ALLOWED_IMPORT_ROOTS`), streaming upload, HTTP Range (`206`) media streaming, `/media/{id}/analyze`, `/media/{id}/proxy`, `/jobs/{id}`, `/jobs/{id}/events`, `/jobs/{id}/cancel`, `/jobs/{id}/retry`, `/projects/{id}/recognition/asr` (per-episode & series fan-out), `/projects/{id}/tracks`, `/tracks/{id}/entries`.
+  - Workers: `workers/video_worker` (`analyze`, `generate_proxy`) and isolated `workers/asr_worker` (Python 3.12, `faster-whisper==1.2.1`, `av==15.1.0`, CUDA 12 wheels, Redis `cvt:gpu_lock`, checkpointed chunking, idempotent resume, raw JSON persistence, optional OpenCC).
+  - Fixture generator: `scripts/make_fixtures.py` (landscape, portrait, square, rotated portrait, hardsub, multi-audio + softsub, Unicode path, mini-series).
+- All Phase 2 checks green:
+  - `python scripts/make_fixtures.py`: generated all 10 synthetic fixtures.
+  - API: `ruff check .` (0), `ruff format --check .` (0), `mypy app` (0 issues in 49 files), `pytest -v` (22/22 passed, including rotation display dims, Unicode paths, HTTP Range 206, series fan-out, and crash/resume idempotency).
+  - Workers: `ruff check .` passed in both `workers/video_worker` and `workers/asr_worker`.
+  - Live E2E GPU test: imported `tmp/fixtures/Video Thử Nghiệm/视频 01.mp4`, ran live `video_worker` proxy job (`100%`) and isolated GPU `asr_worker` (`faster-whisper` on RTX 4050, `100%`, `Tracks created: 1`, `PHASE2_LIVE_E2E_PASS=true`).
 
 ## In progress
-- (none — stopped at Phase 1 Gate)
+- (none — stopped at Phase 2 Gate)
 
 ## Blockers
-- Awaiting user approval of Phase 1 Gate Report (and commit) before starting Phase 2 (Media & ASR).
+- Awaiting user approval of Phase 2 Gate Report (and commit) before starting Phase 3 (OCR and Fusion).
 
 ## Next
-- After user approves Phase 1 Gate: commit Phase 1, then kick off Phase 2 (Media import, ffprobe analysis, audio extraction, long-video segmentation + checkpoints, faster-whisper GPU ASR provider, transcript persistence & timestamp normalization).
+- After user approves Phase 2 Gate: commit Phase 2, then kick off Phase 3 (frame sampling & ROI, isolated `workers/ocr_worker` with PaddleOCR GPU, temporal grouping, separate `on_screen_text` track, and non-destructive ASR/OCR fusion duplicate suggestions).
 
 ## Benchmarks / measured values
 - GPU: NVIDIA GeForce RTX 4050 Laptop GPU (`6141 MiB` total VRAM, Driver `616.92`, CUDA UMD `13.4`).
@@ -34,4 +34,4 @@ Current phase: 1 — Foundation (complete — waiting at Phase 1 Gate for user a
 
 ## Session log
 - 2026-11-30: Completed Step 0 (`4d53207`) and Phase 0 Spikes S1–S5 (`c9ad431`).
-- 2026-12-05: Completed Phase 1 Foundation (monorepo, Docker Compose Postgres/Redis, FastAPI, Alembic v1-v4 migration, Storage, ExecutionBackend/Celery, Next.js shell, CI, UAT doc); all automated tests & live Postgres/Redis/FastAPI/Celery smoke tests passed.
+- 2026-12-05: Completed Phase 1 (`d605a7b`) and Phase 2 (Media & ASR: ffprobe/ffmpeg, proxy/waveform/thumbs, disk preflight, isolated GPU `asr_worker`, checkpointed resume, series fan-out, 22/22 pytest + live GPU E2E passed).

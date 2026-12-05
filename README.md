@@ -85,11 +85,17 @@ Set-Location services\api
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 5. Start the Celery worker (Windows `--pool=solo` / `--pool=threads`)
+### 5. Start the Celery workers (Windows `--pool=solo` / `--pool=threads`)
 ```powershell
+# Media worker (ffprobe, proxy, waveform, thumbnails)
 Set-Location workers\video_worker
 uv sync --dev
 uv run celery -A video_worker.celery_app worker --pool=solo --loglevel=INFO -Q media
+
+# Isolated ASR GPU worker (faster-whisper + CUDA 12, Python 3.12)
+Set-Location workers\asr_worker
+uv sync --dev --python 3.12
+uv run celery -A asr_worker.celery_app worker --pool=solo --loglevel=INFO -Q asr
 ```
 
 ### 6. Start the Next.js web app

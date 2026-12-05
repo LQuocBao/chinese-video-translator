@@ -15,7 +15,13 @@
 | UAT-1.2 | Bấm nút chuyển ngôn ngữ (`VI` ↔ `EN`) và chuyển giao diện (**Sáng** ↔ **Tối**) | Toàn bộ chữ đổi đúng ngôn ngữ; cả 2 theme sáng/tối dễ đọc, không lỗi chữ hay tràn bố cục; tải lại trang vẫn giữ lựa chọn. | [ ] |
 | UAT-1.3 | Tạo mới 1 dự án (tên có dấu tiếng Việt + chữ Trung, chọn loại `Đơn lẻ` hoặc `Bộ phim`), tải lại trang rồi bấm **Lưu trữ (Archive)** | Dự án mới xuất hiện ngay trong danh sách, tải lại trang vẫn còn; bấm Lưu trữ sẽ ẩn khỏi danh sách đang hoạt động (không xóa cứng dữ liệu). | [ ] |
 
-*(Các mục UAT của Phase 2, 3, 4, 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành từng phase.)*
+### Từ Phase 2 — Media & Nhận diện giọng nói (ASR)
+| Mã | Kịch bản kiểm tra | Kết quả mong đợi | Trạng thái (Bạn tích khi test) |
+|---|---|---|---|
+| UAT-2.1 | Nhập 1 video tiếng Trung (đường dẫn có dấu tiếng Việt/Trung và dấu cách) | Hệ thống phân tích đúng thời lượng, kích thước hiển thị (kể cả video quay dọc bị xoay metadata), không làm thay đổi tệp gốc. | [ ] |
+| UAT-2.2 | Chạy tạo Proxy & chạy nhận diện giọng nói ASR trên RTX 4050 | Tiến độ hiển thị thật theo từng đoạn, tạo track `Lời thoại (ASR)` tách biệt với các dòng tiếng Trung đúng mốc thời gian; không sinh ảo giác khi im lặng. | [ ] |
+
+*(Các mục UAT của Phase 3, 4, 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành từng phase.)*
 
 ---
 
