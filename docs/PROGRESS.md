@@ -1,28 +1,30 @@
 # Progress
 
-Current phase: 0 (complete — waiting at Phase 0 Gate for user approval before Phase 1)
+Current phase: 1 — Foundation (complete — waiting at Phase 1 Gate for user approval before Phase 2)
 
 ## Done
-- Blueprint v5 prepared (v2 patches + social-media publishing + series input and short-clip auto-split + Antigravity rules and skills).
-- Step 0 completed: initialized Git repo, created `.gitignore`, committed Blueprint v5 (`4d53207`).
-- Phase 0 environment verified: Windows 11, i5-12450H, 31.71 GB RAM, RTX 4050 Laptop GPU (6141 MiB VRAM, Driver 616.92, CUDA UMD 13.4), Python 3.12.10 & 3.11.16, `uv 0.12.5`, Node `v26.5.0`, Docker `29.8.2` / Compose `v5.5.1`, FFmpeg/ffprobe `9.1-full_build` installed via winget.
-- Spike S1 (Queue on Windows): PASS WITH CAVEAT (`celery 5.7.0`, `redis 8.2.0`, `packaging 26.3`; `--pool=solo` crash/resume + cancel pass; Celery `time_limit` not enforced on Windows).
-- Spike S2 (CUDA & venvs): PASS (`faster-whisper 1.2.1` + `av 15.1.0` on GPU in Python 3.12 venv; `paddlepaddle-gpu 3.3.1` + `paddleocr 3.7.0` on GPU in Python 3.11 venv; confirmed library conflicts requiring separate venvs).
-- Spike S3 (Unicode paths & FFmpeg filters): PASS (Vietnamese + Chinese + spaces path, `cv2.imdecode`, `ass` filter + `fontsdir` escape helper with unit test, atomic rename).
-- Spike S4 (Proxy playback & ASS preview): PASS (H.264/AAC `+faststart` proxies from HEVC MKV & AVI, HTTP Range `206 Partial Content`, `jassub 2.5.38` modern WASM matched FFmpeg `libass` frame on Vietnamese diacritics).
-- Spike S5 (VRAM benchmark): PASS (`medium` `int8_float16` = 1115 MiB peak, RTF 0.022; `medium` `float16` = 2075 MiB peak, RTF 0.2474; OCR = 423 MiB peak; policy `GPU_CONCURRENCY_LIMIT=1`).
-- Created `.env.example` (no secrets).
-- Updated `docs/PLATFORM_RISKS_WINDOWS.md`, `docs/DECISIONS.md`, and `docs/PROGRESS.md`.
+- Phase 0 complete & committed (`c9ad431`): spikes S1–S5 passed on RTX 4050 (6 GB), `.env.example` created.
+- Phase 1 Foundation complete & verified:
+  - Monorepo scaffold: `docker-compose.yml`, `services/api/`, `workers/video_worker/`, `apps/web/`, `packages/contracts/errors.md`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`.
+  - Backend FastAPI (`/api/v1`): per-launch `X-App-Token` + `Origin`/`Host` middleware, uniform error envelope, `/health`, `/system/capabilities`, Project CRUD (archive default, single projects auto-create Episode 1).
+  - SQLAlchemy 2.x models & Alembic migration `0001_initial_schema` covering v1–v4 tables (`episodes`, `episode_id`, `clips`, `split_runs`, `PortableJSON`, BIGINT `_ms`, DB check constraints).
+  - `LocalFilesystemStorage` (Unicode/space safe, path traversal blocked) & `ExecutionBackend` + `CeleryExecutionBackend` + `workers/video_worker`.
+  - Frontend Next.js App Router (strict TS, Tailwind v4, vi/en i18n, light/dark themes, server-side token proxy, Dashboard health + Project CRUD).
+  - Created unified user testcase file `docs/USER_ACCEPTANCE_TEST.md` and updated `README.md` & `AGENTS.md`.
+- All Phase 1 checks green:
+  - API: `ruff check .` (0), `ruff format --check .` (0), `mypy app` (0 issues in 33 files), `pytest -v` (15/15 passed).
+  - Worker: `ruff check .` (0).
+  - Web: `tsc --noEmit` (0), `eslint .` (0), `vitest run` (2/2 passed), `next build` (0).
+  - Live integration smoke test: `docker compose up -d` (`postgres=healthy`, `redis=healthy`), Alembic `upgrade -> downgrade -> upgrade` on PostgreSQL 16, live FastAPI + Celery worker (`smoke@MSI`), `401` without token, `/health` `ok` (`workers_online=1`), `/system/capabilities` (FFmpeg 9.1 + RTX 4050), live Project create/list/cleanup (`LIVE_SMOKE_PASS=true`).
 
 ## In progress
-- (none — stopped at Phase 0 Gate)
+- (none — stopped at Phase 1 Gate)
 
 ## Blockers
-- Awaiting user approval of Phase 0 Gate Report to begin Phase 1.
-- OPEN decisions pending user input: `D-005`, `D-009`, `D-014` (needed before Phase 4/5), `D-017` (Phase 5B), `D-020`, `D-023` (Phase 5C), `D-013` (Phase 5/6). None block Phase 1 foundation.
+- Awaiting user approval of Phase 1 Gate Report (and commit) before starting Phase 2 (Media & ASR).
 
 ## Next
-- After user approves Phase 0 Gate: start Phase 1 (Foundation — monorepo scaffold, Docker Compose PostgreSQL/Redis, FastAPI + Alembic migrations including series/episodes/clips, ExecutionBackend + Celery worker health, Next.js shell with light/dark theme & vi/en i18n, Project CRUD).
+- After user approves Phase 1 Gate: commit Phase 1, then kick off Phase 2 (Media import, ffprobe analysis, audio extraction, long-video segmentation + checkpoints, faster-whisper GPU ASR provider, transcript persistence & timestamp normalization).
 
 ## Benchmarks / measured values
 - GPU: NVIDIA GeForce RTX 4050 Laptop GPU (`6141 MiB` total VRAM, Driver `616.92`, CUDA UMD `13.4`).
@@ -31,4 +33,5 @@ Current phase: 0 (complete — waiting at Phase 0 Gate for user approval before 
 - OCR `paddlepaddle-gpu 3.3.1` + `paddleocr 3.7.0` (single 640×240 frame): peak VRAM `423 MiB`, inference `0.75s`.
 
 ## Session log
-- 2026-11-30: Completed Step 0 (`4d53207`), installed FFmpeg `9.1-full_build`, verified machine baseline, completed all 5 Phase 0 Spikes (S1–S5 PASS), created `.env.example`, updated `PLATFORM_RISKS_WINDOWS.md`, `DECISIONS.md`, and `PROGRESS.md`, delivered Phase 0 Gate Report.
+- 2026-11-30: Completed Step 0 (`4d53207`) and Phase 0 Spikes S1–S5 (`c9ad431`).
+- 2026-12-05: Completed Phase 1 Foundation (monorepo, Docker Compose Postgres/Redis, FastAPI, Alembic v1-v4 migration, Storage, ExecutionBackend/Celery, Next.js shell, CI, UAT doc); all automated tests & live Postgres/Redis/FastAPI/Celery smoke tests passed.

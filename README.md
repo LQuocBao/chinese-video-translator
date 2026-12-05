@@ -53,6 +53,74 @@ A local-first application that translates Chinese-language videos into Vietnames
 ## Important implementation principle
 Do not attempt to build all phases in one pass. The agent must first inspect the repository, produce/validate the documents, implement Phase 1 foundation, run checks, and stop for review at each phase gate. Do not claim a feature works unless it has been implemented and tested.
 
+## Local Run Steps (Windows)
+
+### Prerequisites
+- Windows 11 (64-bit) with Docker Desktop running
+- Python 3.11+ and `uv` (`uv --version`)
+- Node.js 22+ and `npm`
+- FFmpeg / ffprobe (`winget install --id Gyan.FFmpeg -e`)
+
+### 1. Configure environment
+```powershell
+Copy-Item .env.example .env
+# Edit .env if you want to customize DATA_ROOT_DIR or ports
+```
+
+### 2. Start PostgreSQL and Redis
+```powershell
+docker compose up -d
+```
+
+### 3. Run database migrations
+```powershell
+Set-Location services\api
+uv sync --dev
+uv run alembic upgrade head
+```
+
+### 4. Start the FastAPI server (loopback only)
+```powershell
+Set-Location services\api
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+### 5. Start the Celery worker (Windows `--pool=solo` / `--pool=threads`)
+```powershell
+Set-Location workers\video_worker
+uv sync --dev
+uv run celery -A video_worker.celery_app worker --pool=solo --loglevel=INFO -Q media
+```
+
+### 6. Start the Next.js web app
+```powershell
+Set-Location apps\web
+npm install
+npm run dev
+# Open http://localhost:3000
+```
+
+### Lint, Type Check & Tests
+```powershell
+# Backend API
+Set-Location services\api
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy app
+uv run pytest -v
+
+# Worker
+Set-Location workers\video_worker
+uv run ruff check .
+
+# Frontend Web
+Set-Location apps\web
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+```
+
 ## How to use with a coding agent
 1. Copy `AGENTS.md`, the `.agents/` folder (hidden folder: rules and skills) and the whole `docs/` folder into the root of your project repository.
 2. Give the agent the text of `docs/MASTER_PROMPT.md` for the first session. Later sessions can start with: "Read AGENTS.md and docs/PROGRESS.md, then continue the current phase."

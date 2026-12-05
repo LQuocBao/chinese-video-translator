@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  api-lint-type-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: chinese_video_translator
+          POSTGRES_USER: cvt_user
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://cvt_user:test_password@127.0.0.1:5432/chinese_video_translator
+      REDIS_URL: redis://127.0.0.1:6379/0
+      CELERY_BROKER_URL: redis://127.0.0.1:6379/0
+      CELERY_RESULT_BACKEND: redis://127.0.0.1:6379/1
+      APP_LAUNCH_TOKEN: ci-test-token
+      DATA_ROOT_DIR: /tmp/cvt-ci-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install API dependencies
+        working-directory: services/api
+        run: uv sync --dev
+      - name: Ruff lint & format check
+        working-directory: services/api
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Mypy type check
+        working-directory: services/api
+        run: uv run mypy app
+      - name: Alembic upgrade & downgrade check
+        working-directory: services/api
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+      - name: Pytest
+        working-directory: services/api
+        run: uv run pytest -v
+
+  windows-path-tests:
+    runs-on: windows-latest
+    env:
+      APP_LAUNCH_TOKEN: ci-win-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install API dependencies
+        working-directory: services/api
+        run: uv sync --dev
+      - name: Run Windows path-sensitive & unit tests
+        working-directory: services/api
+        run: uv run pytest -v tests/test_storage.py tests/test_security.py
+
+  web-lint-type-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Lint, typecheck, test, build
+        working-directory: apps/web
+        run: |
+          npm run lint
+          npm run typecheck
+          npm run test
+          npm run build

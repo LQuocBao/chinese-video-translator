@@ -47,7 +47,8 @@ A project has one or more episodes; each episode has its own 0-based ms timeline
 
 ## Commands (fill in as Phase 1 creates them)
 - Start infra: `docker compose up -d`
-- API: TBD
-- Workers: TBD
-- Web: TBD
-- Lint/type/test: ruff, mypy, pytest; eslint, tsc --noEmit, vitest
+- Migrations: `uv --directory services/api run alembic upgrade head`
+- API: `uv --directory services/api run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`
+- Workers: `uv --directory workers/video_worker run celery -A video_worker.celery_app worker --pool=solo --loglevel=INFO -Q media`
+- Web: `npm --prefix apps/web run dev`
+- Lint/type/test: `uv --directory services/api run ruff check .`, `uv --directory services/api run mypy app`, `uv --directory services/api run pytest -v`, `npm --prefix apps/web run typecheck`, `npm --prefix apps/web run lint`, `npm --prefix apps/web run test`

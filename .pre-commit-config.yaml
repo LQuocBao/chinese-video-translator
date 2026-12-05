@@ -1,0 +1,23 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^(services/api|workers/video_worker)/
+      - id: ruff-format
+        files: ^(services/api|workers/video_worker)/
+  - repo: local
+    hooks:
+      - id: mypy-api
+        name: mypy (services/api)
+        entry: uv run --project services/api mypy services/api/app
+        language: system
+        pass_filenames: false
+        files: ^services/api/
+      - id: web-typecheck
+        name: tsc --noEmit (apps/web)
+        entry: npm --prefix apps/web run typecheck
+        language: system
+        pass_filenames: false
+        files: ^apps/web/
