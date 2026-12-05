@@ -4,16 +4,16 @@ Status: CLOSED = decided, do not change without user approval. OPEN = must be de
 
 | ID | Topic | Status | Decision / default | Evidence / owner |
 |---|---|---|---|---|
-| D-001 | Job queue on Windows | VERIFY | Celery + Redis via `ExecutionBackend`. Celery lacks official Windows support (needs solo/threads pool). Spike S1 decides. Fallbacks: worker in WSL2, or alternative queue (Dramatiq/arq/DB queue). | Spike S1 |
+| D-001 | Job queue on Windows | CLOSED | Celery `5.7.0` + Redis `7-alpine` via `ExecutionBackend` (`--pool=solo` for GPU workers, `--pool=threads` for I/O). Pin `packaging`; enforce timeouts and cooperative cancellation in app/subprocess code because Celery `time_limit` is not enforced on Windows. | Spike S1 (2026-11-30) |
 | D-002 | Heavy stack (Docker, PostgreSQL, Redis) | CLOSED for v1 | Accepted for first release. Keep repositories + `ExecutionBackend` so SQLite + DB queue stays possible for Tauri later. JSONB via `JSON().with_variant(JSONB,"postgresql")`. | User |
-| D-003 | Python environments | CLOSED | Separate venv per ASR, OCR, local-translation worker (CUDA/cuDNN conflicts). Verify versions in Phase 0; do not guess. | Spike S2 |
+| D-003 | Python environments | CLOSED | Separate venv per ASR (`Python 3.12`, `faster-whisper 1.2.1`, `av<16`), OCR (`Python 3.11`, `paddlepaddle-gpu 3.3.1`, `paddleocr 3.7.0`), and local-translation worker. Confirmed `protobuf`/`numpy`/`nvidia-cublas`/`nvidia-cudnn` conflicts. | Spike S2 (2026-11-30) |
 | D-004 | Time unit | CLOSED | Integer milliseconds, `_ms` suffix, BIGINT. | Architecture |
 | D-005 | Default translation provider (cloud) | OPEN | Ask user. Interface must support several. | User |
-| D-006 | Preview rendering | CLOSED | Playback uses generated H.264/AAC proxy. Subtitle preview rendered from ASS (JASSUB or verified equivalent) so it matches export. | Spike S4 |
+| D-006 | Preview rendering | CLOSED | Playback uses generated H.264/AAC `+faststart` proxy served with HTTP Range (`206`). Subtitle preview rendered from ASS via `jassub@2.5.38` (`jassub-worker-modern.wasm`), visually verified to match FFmpeg `libass` output on Vietnamese diacritics. | Spike S4 (2026-11-30) |
 | D-007 | Local API security | CLOSED | Per-launch token + Origin/Host validation + loopback bind. | Architecture |
 | D-008 | Undo/redo | CLOSED | Client operation stack replays inverse ops via API; server keeps entry versions. | Architecture |
 | D-009 | Local translation model/runtime | OPEN | Ask user (model + runtime, e.g. a local inference server). Must not run concurrently with ASR on 6 GB VRAM by default. | User |
-| D-010 | Default Whisper model/compute type | VERIFY | By detected VRAM (see AI_PIPELINE v2). Phase 2 benchmark decides. | Spike S5 / Phase 2 |
+| D-010 | Default Whisper model/compute type | VERIFY | Initial verified default for ~6 GB VRAM (RTX 4050): `medium` + `int8_float16` (`1115 MiB` peak VRAM, RTF `0.022`) with `GPU_CONCURRENCY_LIMIT=1`. Final CER comparison vs `large-v3` `int8_float16` in Phase 2 benchmark. | Spike S5 (2026-11-30) / Phase 2 |
 | D-011 | UI language | CLOSED | Vietnamese default, English available. | User-facing |
 | D-012 | Subtitle style defaults | VERIFY | See `SUBTITLE_STYLE_RULES.md`. Tune with real samples. | Phase 5 |
 | D-013 | Hard-sub export strategy for very long files | OPEN | Single render vs segmented render + concat. Decide after measuring in Phase 5/6. | Phase 5/6 |
@@ -35,4 +35,4 @@ Status: CLOSED = decided, do not change without user approval. OPEN = must be de
 - Personal use. No URL downloading from video platforms.
 
 ## Log
-(Agents append dated entries here.)
+- 2026-11-30: Phase 0 spikes S1–S5 completed on Windows 11 + RTX 4050 (6 GB). Closed D-001 (Celery + Redis with Windows timeout caveat), confirmed D-003 (separate ASR/OCR venvs; `av<16` required for `faster-whisper 1.2.1`), confirmed D-006 (H.264/AAC proxy + `jassub 2.5.38` matches FFmpeg `libass` on Vietnamese diacritics), and recorded S5 VRAM baseline for D-010.
