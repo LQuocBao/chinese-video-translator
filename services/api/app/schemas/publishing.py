@@ -154,6 +154,8 @@ class BatchExportRequest(BaseModel):
     crf: int = Field(default=20, ge=12, le=32)
     audio_stream_index: int | None = Field(default=None, ge=0)
     validation_ack: dict[str, Any] = Field(default_factory=dict)
+    burn_part_label: bool = False
+    skip_completed: bool = False
 
 
 class BatchExportResponse(BaseModel):

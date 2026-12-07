@@ -60,7 +60,12 @@ def run_export_job_core(
     ass_path = (settings.data_root_dir / str(style_cfg["ass_storage_key"])).resolve()
     ext = job.container or "mp4"
     suffix = "_preview" if job.is_preview else ""
-    out_key = f"projects/{job.project_id}/exports/{job.id}{suffix}.{ext}"
+    custom_key = style_cfg.get("output_storage_key")
+    out_key = (
+        str(custom_key)
+        if custom_key and not job.is_preview
+        else f"projects/{job.project_id}/exports/{job.id}{suffix}.{ext}"
+    )
     out_path = (settings.data_root_dir / out_key).resolve()
 
     masks = [RegionMask(**m) for m in (job.region_masks or [])]

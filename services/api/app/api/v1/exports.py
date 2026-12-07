@@ -115,6 +115,31 @@ def get_batch_status(
     )
 
 
+@router.get("/projects/{project_id}/exports/manifest", response_model=None)
+def get_publishing_manifest(
+    project_id: uuid.UUID,
+    format: str = Query(default="json", pattern="^(json|csv)$"),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    execution: ExecutionBackend = Depends(get_execution_backend),
+) -> Response:
+    svc = ExportService(db, settings, execution)
+    manifest = svc.build_manifest(project_id)
+    if format == "csv":
+        csv_text = svc.render_manifest_csv(manifest)
+        return Response(
+            content=csv_text.encode("utf-8-sig"),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="manifest_{project_id}.csv"'
+            },
+        )
+    return Response(
+        content=manifest.model_dump_json(indent=2),
+        media_type="application/json; charset=utf-8",
+    )
+
+
 @router.get("/projects/{project_id}/exports/preview-ass")
 def get_live_preview_ass(
     project_id: uuid.UUID,

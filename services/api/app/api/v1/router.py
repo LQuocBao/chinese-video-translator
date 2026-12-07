@@ -14,6 +14,7 @@ from app.api.v1 import (
     presets,
     projects,
     recognition,
+    series,
     subtitles,
     system,
     tracks,
@@ -35,4 +36,5 @@ api_v1_router.include_router(translation.router)
 api_v1_router.include_router(clips.router)
 api_v1_router.include_router(presets.router)
 api_v1_router.include_router(post_metadata.router)
+api_v1_router.include_router(series.router)
 api_v1_router.include_router(exports.router)

@@ -268,6 +268,35 @@ export interface PostMetadataSuggestResponse {
   used_llm: boolean;
 }
 
+export interface EpisodeStatusSummary {
+  id: string;
+  episode_index: number;
+  label: string;
+  duration_ms: number | null;
+  status: string;
+  subtitle_entry_count: number;
+  clip_count: number;
+  approved_clip_count: number;
+  exported_clip_count: number;
+  active_jobs: number;
+}
+
+export interface SeriesStatusResponse {
+  project_id: string;
+  kind: string;
+  series_title: string | null;
+  total_episodes: number;
+  total_clips: number;
+  approved_clips: number;
+  exported_clips: number;
+  episodes: EpisodeStatusSummary[];
+}
+
+export interface AutoSplitResponse {
+  split_runs: Array<{ id: string; episode_id: string; algorithm_version: string }>;
+  clips: Clip[];
+}
+
 export interface ProviderHealthItem {
   provider_name: string;
   is_cloud: boolean;

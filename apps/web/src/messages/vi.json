@@ -157,5 +157,17 @@
     "rightsNotePlaceholder": "Ghi chú bản quyền / nguồn...",
     "saveRights": "Lưu",
     "saved": "Đã lưu"
+  },
+  "series": {
+    "title": "Quản lý Series & Tách Clip Tự động",
+    "folderPlaceholder": "Đường dẫn thư mục chứa các tập...",
+    "importFolder": "Nhập thư mục",
+    "importedCount": "Đã nhập số tập",
+    "runAutoSplit": "Đề xuất tách clip (Auto-Split)",
+    "proposedCount": "Đã đề xuất clips",
+    "bulkApprove": "Duyệt tất cả",
+    "approvedCount": "Đã duyệt clips",
+    "burnPartLabel": "Gắn nhãn phần (Phần X/Y)",
+    "skipCompleted": "Bỏ qua clip đã xuất (Resume)"
   }
 }

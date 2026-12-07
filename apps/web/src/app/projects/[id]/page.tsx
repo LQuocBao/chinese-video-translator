@@ -6,6 +6,7 @@ import { ArrowLeft, Download, Languages, Redo2, Undo2, Upload } from "lucide-rea
 import { Header } from "@/components/Header";
 import { ClipsAndPublishPanel } from "@/components/editor/ClipsAndPublishPanel";
 import { ExportModal } from "@/components/editor/ExportModal";
+import { SeriesAndSplitPanel } from "@/components/editor/SeriesAndSplitPanel";
 import { VideoPreviewPlayer } from "@/components/editor/VideoPreviewPlayer";
 import { VirtualizedSubtitleList } from "@/components/editor/VirtualizedSubtitleList";
 import { useProjectWorkspace } from "@/features/editor/useProjectWorkspace";
@@ -216,6 +217,15 @@ export default function ProjectWorkspacePage({
                 </label>
               </div>
             </section>
+
+            {ws.project && (
+              <SeriesAndSplitPanel
+                projectId={id}
+                seriesStatus={ws.seriesStatus}
+                clips={ws.clips}
+                onRefreshAll={ws.refresh}
+              />
+            )}
 
             {ws.project && (
               <ClipsAndPublishPanel

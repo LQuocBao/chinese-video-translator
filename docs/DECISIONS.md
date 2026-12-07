@@ -18,10 +18,10 @@ Status: CLOSED = decided, do not change without user approval. OPEN = must be de
 | D-012 | Subtitle style defaults | VERIFY | See `SUBTITLE_STYLE_RULES.md`. Tune with real samples. | Phase 5 |
 | D-013 | Hard-sub export strategy for very long files | OPEN | Single render vs segmented render + concat. Decide after measuring in Phase 5/6. | Phase 5/6 |
 | D-014 | Font set for Vietnamese ASS rendering | CLOSED | Bundled SIL Open Font License 1.1 (OFL) fonts: **Noto Sans** (primary) and **Be Vietnam Pro** (secondary), with full Vietnamese diacritic coverage verified for both `JASSUB` and `FFmpeg libass` via `fontsdir`. | User (2026-12-07) |
-| D-020 | Short-clip duration range | OPEN | Ask user for min / target / max clip length and padding. Until then, expose as settings with no hardcoded default beyond a placeholder the user must confirm. | User |
+| D-020 | Short-clip duration range | CLOSED | Default: min 45s (45,000ms), target 75s (75,000ms), max 120s (120,000ms), padding 300ms. Configurable per project/split run. | User (2026-12-07) |
 | D-021 | Timeline reference | CLOSED | Each episode has its own timeline starting at 0 ms. Earlier "project timeline" wording means the episode timeline. Clips never cross episodes in this release. | Architecture |
 | D-022 | Auto-split authority | CLOSED | Proposals only; user reviews, adjusts and approves. Only approved clips are exported for publishing. | Product |
-| D-023 | Part label wording and naming template | OPEN | Default `Phần {part}/{total}`, configurable; ask the user to confirm wording (Phần / Tập) and file naming. | User |
+| D-023 | Part label wording and naming template | CLOSED | Default `part_label_template = "Phần {part}/{total}"`, `naming_template = "{series} - Tập {ep} - Phần {part}.mp4"`. Configurable per project. | User (2026-12-07) |
 | D-024 | Series import shape | CLOSED | Support both a folder of episode files and a single long file. | User |
 | D-025 | Coding tool and agent configuration | CLOSED | Development uses the Google Antigravity IDE. Rules in `AGENTS.md` + `.agents/rules/`, skills in `.agents/skills/`. User keeps permission preset at Default or Request Review (no Turbo). | User |
 | D-016 | Orientation/framing | CLOSED | Output aspect ratio and orientation equal the source. No crop, reframe or pad. Resolution defaults to source; presets may cap it without changing aspect. | User |

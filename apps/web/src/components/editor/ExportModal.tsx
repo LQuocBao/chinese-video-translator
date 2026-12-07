@@ -56,6 +56,8 @@ export function ExportModal({
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
   const [validation, setValidation] = useState<ExportValidationResponse | null>(null);
   const [ackWarnings, setAckWarnings] = useState<boolean>(false);
+  const [burnPartLabel, setBurnPartLabel] = useState<boolean>(true);
+  const [skipCompleted, setSkipCompleted] = useState<boolean>(true);
   const [job, setJob] = useState<ExportJob | null>(null);
   const [batchStatus, setBatchStatus] = useState<BatchExportStatusResponse | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
@@ -152,6 +154,8 @@ export function ExportModal({
           style_settings: style,
           use_nvenc: useNvenc,
           validation_ack: { acknowledged: ackWarnings, warnings: val.warnings.map((w) => w.code) },
+          burn_part_label: burnPartLabel,
+          skip_completed: skipCompleted,
         });
         await pollBatch(batch.batch_id);
         return;
@@ -296,7 +300,25 @@ export function ExportModal({
           )}
 
           {exportScope === "batch_clips" && (
-            <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+            <div className="space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+              <div className="flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={burnPartLabel}
+                    onChange={(e) => setBurnPartLabel(e.target.checked)}
+                  />
+                  <span>{t("series.burnPartLabel")}</span>
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={skipCompleted}
+                    onChange={(e) => setSkipCompleted(e.target.checked)}
+                  />
+                  <span>{t("series.skipCompleted")}</span>
+                </label>
+              </div>
               <p className="mb-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
                 {t("publish.selectClipsForBatch")}
               </p>

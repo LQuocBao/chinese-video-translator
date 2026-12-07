@@ -148,6 +148,8 @@ def render_ass(
     display_width: int = 1280,
     display_height: int = 720,
     style: SubtitleStyleConfig | None = None,
+    part_label: str | None = None,
+    part_label_duration_ms: int = 4000,
 ) -> str:
     cfg = style or SubtitleStyleConfig()
     play_x = max(2, display_width)
@@ -184,13 +186,22 @@ def render_ass(
         f"{cfg.alignment},{margin_l},{margin_r},{margin_v},1\n"
         f"Style: OnScreen,{cfg.font_name},{ocr_font_px},&H0066E8FF,&H000000FF,{outline_c},{back_c},"
         f"-1,0,0,0,100,100,0,0,1,{cfg.outline},{cfg.shadow},"
-        f"{cfg.ocr_alignment},{margin_l},{margin_r},{ocr_margin_v},1\n\n"
+        f"{cfg.ocr_alignment},{margin_l},{margin_r},{ocr_margin_v},1\n"
+        f"Style: PartLabel,{cfg.font_name},{max(14, int(round(font_px * 0.78)))},"
+        f"&H00FFFFFF,&H000000FF,{outline_c},&H99000000,-1,0,0,0,100,100,0,0,3,2,0,9,"
+        f"{margin_l},{margin_r},{max(16, int(round(play_y * 0.04)))},1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
 
     clean = resolve_overlap_entries(entries)
     lines: list[str] = []
+    if part_label and part_label.strip():
+        lbl = unicodedata.normalize("NFC", part_label.strip())
+        lines.append(
+            f"Dialogue: 2,{_format_ass_ts(0)},{_format_ass_ts(max(1000, part_label_duration_ms))},"
+            f"PartLabel,,0,0,0,,{lbl}"
+        )
     for item in clean:
         style_name = "OnScreen" if item.track_type == "on_screen_text" else "Dialogue"
         layer = 1 if style_name == "OnScreen" else 0

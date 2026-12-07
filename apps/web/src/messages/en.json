@@ -157,5 +157,17 @@
     "rightsNotePlaceholder": "Rights / license note...",
     "saveRights": "Save",
     "saved": "Saved"
+  },
+  "series": {
+    "title": "Series & Auto-Split",
+    "folderPlaceholder": "Folder path containing episodes...",
+    "importFolder": "Import Folder",
+    "importedCount": "Imported episodes",
+    "runAutoSplit": "Propose Auto-Split",
+    "proposedCount": "Proposed clips",
+    "bulkApprove": "Approve All",
+    "approvedCount": "Approved clips",
+    "burnPartLabel": "Burn part label (Phần X/Y)",
+    "skipCompleted": "Skip completed clips (Resume)"
   }
 }

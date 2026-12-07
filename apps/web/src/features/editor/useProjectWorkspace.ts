@@ -7,6 +7,7 @@ import type {
   ExportPreset,
   MediaFile,
   Project,
+  SeriesStatusResponse,
   StylePreset,
   SubtitleEntry,
   SubtitleStyleSettings,
@@ -25,6 +26,7 @@ export interface WorkspaceState {
   mediaList: MediaFile[];
   tracks: SubtitleTrack[];
   clips: Clip[];
+  seriesStatus: SeriesStatusResponse | null;
   exportPresets: ExportPreset[];
   stylePresets: StylePreset[];
   activeTrackId: string | null;
@@ -78,6 +80,7 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
   const [mediaList, setMediaList] = useState<MediaFile[]>([]);
   const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
   const [clips, setClips] = useState<Clip[]>([]);
+  const [seriesStatus, setSeriesStatus] = useState<SeriesStatusResponse | null>(null);
   const [exportPresets, setExportPresets] = useState<ExportPreset[]>([]);
   const [stylePresets, setStylePresets] = useState<StylePreset[]>([]);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
@@ -108,11 +111,12 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
     setLoading(true);
     setError(null);
     try {
-      const [proj, med, trk, cls, expP, styP] = await Promise.all([
+      const [proj, med, trk, cls, serSt, expP, styP] = await Promise.all([
         apiClient.getProject(projectId),
         apiClient.listMedia(projectId),
         apiClient.listTracks(projectId),
         apiClient.listClips(projectId),
+        apiClient.getSeriesStatus(projectId),
         apiClient.listExportPresets(),
         apiClient.listStylePresets(),
       ]);
@@ -120,6 +124,7 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
       setMediaList(med.items);
       setTracks(trk.items);
       setClips(cls);
+      setSeriesStatus(serSt);
       setExportPresets(expP);
       setStylePresets(styP);
 
@@ -375,6 +380,7 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
     mediaList,
     tracks,
     clips,
+    seriesStatus,
     exportPresets,
     stylePresets,
     activeTrackId,

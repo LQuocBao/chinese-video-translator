@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,6 +18,7 @@ from app.models.entities import (
     ExportJob,
     ExportPreset,
     MediaFile,
+    PostMetadata,
     Project,
     SubtitleEntry,
     SubtitleTrack,
@@ -39,6 +42,8 @@ from app.schemas.publishing import (
     ExportValidationRequest,
     ExportValidationResponse,
 )
+from app.schemas.series import ManifestEntry, PublishingManifestResponse
+from app.services.media import sanitize_filename
 
 FONTS_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 
@@ -597,6 +602,7 @@ class ExportService:
 
         check_disk_preflight(self._settings.data_root_dir, self._settings.min_free_disk_mb)
         entries = self._collect_export_entries(project_id, req.selected_track_ids)
+        project = self._get_project(project_id)
         preset = self._db.get(ExportPreset, req.preset_id) if req.preset_id else None
         preset_settings = preset.settings if preset else {}
 
@@ -608,9 +614,39 @@ class ExportService:
                 .order_by(Clip.order_index.asc())
             ).all()
         )
+        # Count total parts per episode for {total} formatting
+        all_ep_clips = list(
+            self._db.scalars(select(Clip).where(Clip.project_id == project_id)).all()
+        )
+        total_by_ep: dict[uuid.UUID, int] = {}
+        for c in all_ep_clips:
+            total_by_ep[c.episode_id] = total_by_ep.get(c.episode_id, 0) + 1
+
         jobs: list[ExportJob] = []
+        jobs_to_enqueue: list[ExportJob] = []
 
         for clip in clips:
+            if req.skip_completed:
+                existing_done = self._db.scalar(
+                    select(ExportJob)
+                    .where(
+                        ExportJob.project_id == project_id,
+                        ExportJob.clip_id == clip.id,
+                        ExportJob.preset_id == req.preset_id,
+                        ExportJob.status == "completed",
+                        ExportJob.output_media_file_id.is_not(None),
+                    )
+                    .order_by(ExportJob.completed_at.desc())
+                )
+                if existing_done and existing_done.output_media_file_id:
+                    done_media = self._db.get(MediaFile, existing_done.output_media_file_id)
+                    if (
+                        done_media
+                        and (self._settings.data_root_dir / done_media.storage_key).is_file()
+                    ):
+                        jobs.append(existing_done)
+                        continue
+
             ep = self._db.get(Episode, clip.episode_id)
             if ep is None or ep.source_media_id is None:
                 raise AppError(
@@ -651,15 +687,46 @@ class ExportService:
             )
 
             rebased = rebase_entries_for_clip(entries, clip.start_ms, clip.end_ms)
+            total_parts = max(1, total_by_ep.get(ep.id, 1))
+            part_tpl = project.part_label_template or "Phần {part}/{total}"
+            part_label_text = (
+                part_tpl.format(part=clip.part_index, total=total_parts)
+                if req.burn_part_label
+                else None
+            )
+
             export_id = uuid.uuid4()
             ass_key = f"projects/{project_id}/exports/{export_id}.ass"
             ass_path = (self._settings.data_root_dir / ass_key).resolve()
             ass_path.parent.mkdir(parents=True, exist_ok=True)
             ass_path.write_text(
                 render_ass(
-                    rebased, display_width=target_w, display_height=target_h, style=style_cfg
+                    rebased,
+                    display_width=target_w,
+                    display_height=target_h,
+                    style=style_cfg,
+                    part_label=part_label_text,
+                    part_label_duration_ms=min(4000, max(1000, clip.end_ms - clip.start_ms)),
                 ),
                 encoding="utf-8-sig",
+            )
+
+            container = str(preset_settings.get("container") or req.container)
+            name_tpl = project.naming_template or "{series} - Tập {ep} - Phần {part}.{ext}"
+            raw_name = name_tpl.format(
+                series=project.series_title or project.name,
+                ep=ep.episode_index + 1,
+                part=clip.part_index,
+                total=total_parts,
+                title=clip.title or clip.name,
+                ext=container,
+            )
+            if not raw_name.lower().endswith(f".{container}"):
+                raw_name = f"{raw_name}.{container}"
+            safe_filename = sanitize_filename(raw_name)
+            out_storage_key = (
+                f"projects/{project_id}/exports/ep_{ep.episode_index + 1:03d}/"
+                f"{export_id.hex[:8]}_{safe_filename}"
             )
 
             clip_masks = clip_meta.get("cover_regions")
@@ -676,7 +743,7 @@ class ExportService:
                 status="queued",
                 selected_track_ids=[str(tid) for tid in req.selected_track_ids],
                 format="mp4",
-                container=str(preset_settings.get("container") or req.container),
+                container=container,
                 burn_mode=req.burn_mode,
                 is_preview=False,
                 time_range_ms={"start_ms": clip.start_ms, "end_ms": clip.end_ms},
@@ -686,6 +753,7 @@ class ExportService:
                     **style_dict,
                     "source_media_id": str(source_media.id),
                     "ass_storage_key": ass_key,
+                    "output_storage_key": out_storage_key,
                     "use_nvenc": req.use_nvenc,
                     "crf": int(preset_settings.get("crf") or req.crf),
                     "max_width": preset_settings.get("max_width"),
@@ -698,9 +766,10 @@ class ExportService:
             )
             self._db.add(job)
             jobs.append(job)
+            jobs_to_enqueue.append(job)
 
         self._db.commit()
-        for job in jobs:
+        for job in jobs_to_enqueue:
             self._execution.enqueue(
                 "worker.export.render", kwargs={"export_id": str(job.id)}, queue="export"
             )
@@ -729,3 +798,143 @@ class ExportService:
             queued=sum(1 for j in jobs if j.status == "queued"),
             jobs=jobs,
         )
+
+    def build_manifest(self, project_id: uuid.UUID) -> PublishingManifestResponse:
+        project = self._get_project(project_id)
+        episodes = {
+            e.id: e
+            for e in self._db.scalars(
+                select(Episode).where(Episode.project_id == project_id)
+            ).all()
+        }
+        clips = list(
+            self._db.scalars(
+                select(Clip)
+                .where(Clip.project_id == project_id)
+                .order_by(Clip.order_index.asc())
+            ).all()
+        )
+        total_by_ep: dict[uuid.UUID, int] = {}
+        for c in clips:
+            total_by_ep[c.episode_id] = total_by_ep.get(c.episode_id, 0) + 1
+
+        completed_jobs = list(
+            self._db.scalars(
+                select(ExportJob)
+                .where(
+                    ExportJob.project_id == project_id,
+                    ExportJob.status == "completed",
+                    ExportJob.clip_id.is_not(None),
+                    ExportJob.output_media_file_id.is_not(None),
+                )
+                .order_by(ExportJob.completed_at.desc())
+            ).all()
+        )
+        latest_job_by_clip: dict[uuid.UUID, ExportJob] = {}
+        for j in completed_jobs:
+            if j.clip_id and j.clip_id not in latest_job_by_clip:
+                latest_job_by_clip[j.clip_id] = j
+
+        presets = {
+            p.id: p.name for p in self._db.scalars(select(ExportPreset)).all()
+        }
+        post_meta_by_clip: dict[uuid.UUID, PostMetadata] = {}
+        for pm in self._db.scalars(
+            select(PostMetadata).where(
+                PostMetadata.project_id == project_id, PostMetadata.clip_id.is_not(None)
+            )
+        ).all():
+            if pm.clip_id:
+                post_meta_by_clip[pm.clip_id] = pm
+
+        items: list[ManifestEntry] = []
+        part_tpl = project.part_label_template or "Phần {part}/{total}"
+        for clip in clips:
+            job = latest_job_by_clip.get(clip.id)
+            if job is None or job.output_media_file_id is None:
+                continue
+            media = self._db.get(MediaFile, job.output_media_file_id)
+            if media is None:
+                continue
+            ep = episodes.get(clip.episode_id)
+            total_parts = max(1, total_by_ep.get(clip.episode_id, 1))
+            clip_pm = post_meta_by_clip.get(clip.id)
+            items.append(
+                ManifestEntry(
+                    clip_id=clip.id,
+                    episode_index=(ep.episode_index + 1) if ep else 1,
+                    episode_label=ep.label if ep else "",
+                    part_index=clip.part_index,
+                    total_parts=total_parts,
+                    part_label=part_tpl.format(part=clip.part_index, total=total_parts),
+                    clip_name=clip.title or clip.name,
+                    output_filename=media.original_name,
+                    storage_key=media.storage_key,
+                    duration_ms=media.duration_ms,
+                    width=media.width,
+                    height=media.height,
+                    preset_name=presets.get(job.preset_id) if job.preset_id else None,
+                    rights_status=project.rights_status,
+                    post_title=clip_pm.title if clip_pm else (clip.title or clip.name),
+                    post_description=clip_pm.description if clip_pm else "",
+                    hashtags=clip_pm.hashtags if clip_pm else [],
+                )
+            )
+
+        return PublishingManifestResponse(
+            project_id=project.id,
+            project_name=project.name,
+            series_title=project.series_title,
+            rights_status=project.rights_status,
+            total_files=len(items),
+            items=items,
+        )
+
+    @staticmethod
+    def render_manifest_csv(manifest: PublishingManifestResponse) -> str:
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "clip_id",
+                "episode_index",
+                "episode_label",
+                "part_index",
+                "total_parts",
+                "part_label",
+                "clip_name",
+                "output_filename",
+                "storage_key",
+                "duration_ms",
+                "width",
+                "height",
+                "preset_name",
+                "rights_status",
+                "post_title",
+                "post_description",
+                "hashtags",
+            ]
+        )
+        for item in manifest.items:
+            writer.writerow(
+                [
+                    str(item.clip_id),
+                    item.episode_index,
+                    item.episode_label,
+                    item.part_index,
+                    item.total_parts,
+                    item.part_label,
+                    item.clip_name,
+                    item.output_filename,
+                    item.storage_key,
+                    item.duration_ms or "",
+                    item.width or "",
+                    item.height or "",
+                    item.preset_name or "",
+                    item.rights_status,
+                    item.post_title,
+                    item.post_description,
+                    " ".join(item.hashtags),
+                ]
+            )
+        return buf.getvalue()

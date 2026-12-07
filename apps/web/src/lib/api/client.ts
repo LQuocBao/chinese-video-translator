@@ -1,9 +1,11 @@
 import type {
   ApiErrorEnvelope,
+  AutoSplitResponse,
   BatchExportResponse,
   BatchExportStatusResponse,
   CapabilitiesResponse,
   Clip,
+  EpisodeSummary,
   ExportJob,
   ExportPreset,
   ExportValidationResponse,
@@ -20,6 +22,7 @@ import type {
   ProjectListResponse,
   RegionMaskInput,
   RightsStatus,
+  SeriesStatusResponse,
   StylePreset,
   SubtitleEntry,
   SubtitleEntryListResponse,
@@ -349,6 +352,8 @@ export const apiClient = {
       style_settings: SubtitleStyleSettings;
       use_nvenc: boolean;
       validation_ack: Record<string, unknown>;
+      burn_part_label?: boolean;
+      skip_completed?: boolean;
     },
   ): Promise<BatchExportResponse> {
     return apiFetch<BatchExportResponse>(
@@ -394,6 +399,59 @@ export const apiClient = {
     return apiFetch<PostMetadataSuggestResponse>(
       `/projects/${encodeURIComponent(projectId)}/post-metadata/suggest`,
       { method: "POST", body: JSON.stringify(payload) },
+    );
+  },
+
+  importSeriesFolder(
+    projectId: string,
+    folderPath: string,
+  ): Promise<{ episodes: EpisodeSummary[]; imported_count: number }> {
+    return apiFetch<{ episodes: EpisodeSummary[]; imported_count: number }>(
+      `/projects/${encodeURIComponent(projectId)}/episodes/import-folder`,
+      { method: "POST", body: JSON.stringify({ folder_path: folderPath }) },
+    );
+  },
+
+  reorderEpisodes(projectId: string, episodeIds: string[]): Promise<EpisodeSummary[]> {
+    return apiFetch<EpisodeSummary[]>(
+      `/projects/${encodeURIComponent(projectId)}/episodes/reorder`,
+      { method: "PATCH", body: JSON.stringify({ episode_ids: episodeIds }) },
+    );
+  },
+
+  getSeriesStatus(projectId: string): Promise<SeriesStatusResponse> {
+    return apiFetch<SeriesStatusResponse>(
+      `/projects/${encodeURIComponent(projectId)}/series/status`,
+    );
+  },
+
+  autoSplitProject(
+    projectId: string,
+    payload: {
+      min_ms: number;
+      target_ms: number;
+      max_ms: number;
+      padding_ms: number;
+      detect_media_signals?: boolean;
+    },
+  ): Promise<AutoSplitResponse> {
+    return apiFetch<AutoSplitResponse>(
+      `/projects/${encodeURIComponent(projectId)}/auto-split`,
+      { method: "POST", body: JSON.stringify(payload) },
+    );
+  },
+
+  bulkReviewClips(
+    projectId: string,
+    clipIds: string[],
+    reviewStatus: "approved" | "rejected" | "proposed",
+  ): Promise<{ updated_count: number; clips: Clip[] }> {
+    return apiFetch<{ updated_count: number; clips: Clip[] }>(
+      `/projects/${encodeURIComponent(projectId)}/clips/bulk-review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ clip_ids: clipIds, review_status: reviewStatus }),
+      },
     );
   },
 };
