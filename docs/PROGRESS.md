@@ -1,9 +1,15 @@
 # Progress
 
-Current phase: 5C — Series workflow and auto-split (complete — waiting at Phase 5C Gate before Phase 6)
+Current phase: 6 — Long-video hardening and packaging (ALL PHASES COMPLETE — waiting at Final Gate / Milestone 2 UAT)
 
 ## Done
-- Phase 0 (`c9ad431`), Phase 1 (`d605a7b`), Phase 2 (`6a511b2`), Phase 3 (`98b1cf3`), Phase 4 (`93dae7e`), Phase 5 (`5ebeaeb`), Phase 5B (`a4b64a7`) complete & committed.
+- Phase 0 (`c9ad431`), Phase 1 (`d605a7b`), Phase 2 (`6a511b2`), Phase 3 (`98b1cf3`), Phase 4 (`93dae7e`), Phase 5 (`5ebeaeb`), Phase 5B (`a4b64a7`), Phase 5C (`34c9304`) complete & committed.
+- Phase 6 Long-Video Hardening & Packaging complete & verified:
+  - **D-010, D-012, D-013 closed**: Hybrid segmented render (`segment_threshold_ms=3600000`, 10-min chunks + lossless FFmpeg concat + segment-level resume) implemented in `app/providers/media/export_renderer.py`.
+  - **Cleanup Policy & Disk-Full Guard** (`app/services/cleanup.py`, `POST /api/v1/system/cleanup`): Removes orphan `.tmp`, stale `.segs`, stale `_preview.*`, and `ocr_frames`/`asr_chunks` caches while strictly preserving `source/` and completed exports.
+  - **2h+ Benchmark (`scripts/benchmark_long_video.py`)**: Measured `plan_audio_chunks(7,200,000 ms)` (25 chunks, `0.06 ms`), `render_ass` (2,000 entries, `62.5 ms`), 30s 1080p NVENC (`2.53 s` single vs `3.66 s` segmented, `2.86 MiB` Python heap).
+  - **Packaging, Security & Licensing Review**: Documented in `docs/PACKAGING_AND_SECURITY_REVIEW.md` (Tauri SQLite/DB-queue feasibility, local/cloud security review, FFmpeg/OFL/model licensing, limitations).
+  - **Checks**: API `ruff` (0), `mypy` (0 issues in 95 files), `pytest` (**46/46 passed** including segmented render + concat, CPU fallback, cleanup, and disk-full preflight in `tests/test_hardening.py`); Web `tsc` (0), `eslint` (0), `vitest` (4/4), `next build` (0).
 - Phase 5C Series Workflow & Auto-Split complete & verified:
   - **D-020 & D-023 closed**: `min_s=45s`, `target_s=75s`, `max_s=120s`, `padding_ms=300ms`; `part_label_template="Phần {part}/{total}"`, `naming_template="{series} - Tập {ep} - Phần {part}.mp4"`.
   - **Series Import, Natural Sort & Status** (`app/services/series.py`, `app/api/v1/series.py`): Folder import inside `ALLOWED_IMPORT_ROOTS` with natural human sorting (`Tập 1, Tập 2, ..., Tập 10`), episode reorder (`PATCH /episodes/reorder`), relabel (`PATCH /episodes/{id}`), and `GET /series/status` per-episode aggregation.
@@ -32,13 +38,13 @@ Current phase: 5C — Series workflow and auto-split (complete — waiting at Ph
   - Web: `tsc --noEmit` (0), `eslint .` (0), `vitest run` (4/4 passed), `next build` (0).
 
 ## In progress
-- (none — stopped at Phase 5C Gate)
+- (none — all Phases 0–6 complete)
 
 ## Blockers
-- Awaiting user approval of Phase 5C Gate Report before starting Phase 6 (Hardening, 2h+ long-video benchmarks, D-010/D-012/D-013 verification, and release polish).
+- (none)
 
 ## Next
-- Start Phase 6 after user go-ahead (and optional Milestone 2 manual UAT via `docs/USER_ACCEPTANCE_TEST.md`).
+- Optional Milestone 2 manual UAT via `docs/USER_ACCEPTANCE_TEST.md`, and final `git commit` for Phase 6.
 
 ## Benchmarks / measured values
 - GPU: NVIDIA GeForce RTX 4050 Laptop GPU (`6141 MiB` total VRAM, Driver `616.92`, CUDA UMD `13.4`).

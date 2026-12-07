@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
 import uuid
 from dataclasses import dataclass, field
@@ -40,6 +42,8 @@ class RenderOptions:
     max_fps: int | None = None
     gop_s: int | None = None
     audio_stream_index: int | None = None
+    segment_threshold_ms: int = 3_600_000
+    segment_duration_ms: int = 600_000
 
 
 @dataclass(frozen=True)
@@ -173,6 +177,160 @@ def build_video_filter_graph(
     return "-filter_complex", ";".join(chains)
 
 
+_ASS_DIALOGUE_RE = re.compile(
+    r"^(Dialogue:\s*[^,]+,)(\d+:\d{2}:\d{2}\.\d{2}),(\d+:\d{2}:\d{2}\.\d{2})(,.*)$"
+)
+
+
+def _parse_ass_ts_ms(ts: str) -> int:
+    h, m, rest = ts.split(":")
+    s, cs = rest.split(".")
+    return ((int(h) * 3600 + int(m) * 60 + int(s)) * 1000) + int(cs) * 10
+
+
+def _format_ass_ts_ms(ms: int) -> str:
+    ms = max(0, ms)
+    h = ms // 3_600_000
+    rem = ms % 3_600_000
+    m = rem // 60_000
+    rem %= 60_000
+    s = rem // 1000
+    cs = (rem % 1000) // 10
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def _rebase_ass_file(
+    src_ass: Path, seg_start_ms: int, seg_end_ms: int, dst_ass: Path
+) -> None:
+    lines = src_ass.read_text(encoding="utf-8-sig").splitlines()
+    out_lines: list[str] = []
+    for line in lines:
+        m = _ASS_DIALOGUE_RE.match(line)
+        if not m:
+            out_lines.append(line)
+            continue
+        start_ms = _parse_ass_ts_ms(m.group(2))
+        end_ms = _parse_ass_ts_ms(m.group(3))
+        if end_ms <= seg_start_ms or start_ms >= seg_end_ms:
+            continue
+        new_start = max(0, start_ms - seg_start_ms)
+        new_end = min(seg_end_ms, end_ms) - seg_start_ms
+        if new_end <= new_start:
+            continue
+        out_lines.append(
+            f"{m.group(1)}{_format_ass_ts_ms(new_start)},{_format_ass_ts_ms(new_end)}{m.group(4)}"
+        )
+    dst_ass.write_text("\n".join(out_lines) + "\n", encoding="utf-8-sig")
+
+
+def _render_segmented_and_concat(
+    *,
+    source_video: Path,
+    ass_path: Path,
+    fonts_dir: Path,
+    output_path: Path,
+    src_duration_ms: int,
+    options: RenderOptions,
+    ffmpeg_bin: str,
+    ffprobe_bin: str,
+    timeout_s: int,
+) -> RenderResult:
+    """Render very long hard-sub videos in segments and concat losslessly (D-013)."""
+    seg_dir = output_path.with_name(f".{output_path.stem}.segs")
+    seg_dir.mkdir(parents=True, exist_ok=True)
+    seg_dur = max(1000, options.segment_duration_ms)
+    ext = options.container or "mp4"
+
+    seg_files: list[Path] = []
+    encoder_used = "libx264"
+    cursor = 0
+    idx = 0
+    while cursor < src_duration_ms:
+        seg_end = min(src_duration_ms, cursor + seg_dur)
+        seg_out = seg_dir / f"seg_{idx:04d}.{ext}"
+        seg_ass = seg_dir / f"seg_{idx:04d}.ass"
+        if not (seg_out.is_file() and seg_out.stat().st_size > 0):
+            _rebase_ass_file(ass_path, cursor, seg_end, seg_ass)
+            seg_opts = RenderOptions(
+                burn_mode="hard",
+                container=ext,
+                original_subtitle_mode=options.original_subtitle_mode,
+                region_masks=options.region_masks,
+                use_nvenc=options.use_nvenc,
+                crf=options.crf,
+                is_preview=False,
+                clip_start_ms=cursor,
+                clip_end_ms=seg_end,
+                max_width=options.max_width,
+                max_height=options.max_height,
+                max_fps=options.max_fps,
+                gop_s=options.gop_s,
+                audio_stream_index=options.audio_stream_index,
+                segment_threshold_ms=10**12,  # prevent recursion
+            )
+            seg_res = render_exported_video(
+                source_video=source_video,
+                ass_path=seg_ass,
+                fonts_dir=fonts_dir,
+                output_path=seg_out,
+                options=seg_opts,
+                ffmpeg_bin=ffmpeg_bin,
+                ffprobe_bin=ffprobe_bin,
+                timeout_s=timeout_s,
+            )
+            encoder_used = seg_res.encoder_used
+        seg_files.append(seg_out)
+        cursor = seg_end
+        idx += 1
+
+    concat_list = seg_dir / "concat.txt"
+    concat_lines = [
+        "file '" + str(p.resolve()).replace("\\", "/").replace("'", "'\\''") + "'"
+        for p in seg_files
+    ]
+    concat_list.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
+
+    tmp_out = output_path.with_name(
+        f".{output_path.stem}.{uuid.uuid4().hex}.tmp{output_path.suffix}"
+    )
+    try:
+        proc = subprocess.run(
+            [
+                ffmpeg_bin,
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(concat_list),
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
+                str(tmp_out),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+            check=False,
+        )
+        if proc.returncode != 0 or not tmp_out.is_file():
+            raise RuntimeError(f"FFmpeg concat failed: {proc.stderr[-1000:]}")
+        out_probe = probe_media(tmp_out, ffprobe_bin=ffprobe_bin)
+        os.replace(tmp_out, output_path)
+        shutil.rmtree(seg_dir, ignore_errors=True)
+        return RenderResult(output_path=output_path, encoder_used=encoder_used, probe=out_probe)
+    finally:
+        if tmp_out.exists():
+            tmp_out.unlink(missing_ok=True)
+
+
 def render_exported_video(
     *,
     source_video: Path,
@@ -186,6 +344,23 @@ def render_exported_video(
 ) -> RenderResult:
     """Render MP4/MKV preserving source orientation/audio, validate via ffprobe, atomic rename."""
     src_probe = probe_media(source_video, ffprobe_bin=ffprobe_bin)
+    if (
+        options.burn_mode == "hard"
+        and not options.is_preview
+        and options.clip_start_ms is None
+        and src_probe.duration_ms >= options.segment_threshold_ms
+    ):
+        return _render_segmented_and_concat(
+            source_video=source_video,
+            ass_path=ass_path,
+            fonts_dir=fonts_dir,
+            output_path=output_path,
+            src_duration_ms=src_probe.duration_ms,
+            options=options,
+            ffmpeg_bin=ffmpeg_bin,
+            ffprobe_bin=ffprobe_bin,
+            timeout_s=timeout_s,
+        )
     disp_w = src_probe.display_width or src_probe.width or 1280
     disp_h = src_probe.display_height or src_probe.height or 720
     target_w, target_h = compute_target_display_dimensions(
