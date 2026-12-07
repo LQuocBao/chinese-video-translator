@@ -28,7 +28,14 @@
 | UAT-3.2 | Chạy đối chiếu Fusion giữa ASR & OCR, sau đó duyệt xác nhận 1 cặp trùng lặp | Gợi ý cặp `likely_duplicate` rõ ràng; **không** xóa bản ghi gốc ở cả 2 track ASR và OCR. | [ ] |
 | UAT-3.3 | Nhập 1 tệp phụ đề ngoài `.srt`/`.ass` (UTF-8 hoặc GBK) hoặc trích xuất phụ đề mềm nhúng trong video | Tạo track phụ đề nguồn riêng (`imported` / `embedded`) hiển thị đúng chữ tiếng Trung và mốc thời gian. | [ ] |
 
-*(Các mục UAT của Phase 4, 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành từng phase.)*
+### Từ Phase 4 — Dịch thuật (Translation)
+| Mã | Kịch bản kiểm tra | Kết quả mong đợi | Trạng thái (Bạn tích khi test) |
+|---|---|---|---|
+| UAT-4.1 | Mở Cài đặt dịch thuật & thêm từ điển thuật ngữ / nhân vật (quy ước Hán-Việt) | Thấy rõ trạng thái cấu hình của Gemini / Groq / Ollama local; không lộ API key; tên nhân vật dịch nhất quán theo từ điển. | [ ] |
+| UAT-4.2 | Chạy ước tính chi phí, xác nhận quyền riêng tư cloud và dịch 1 track phụ đề | Hệ thống hiện thông báo gửi văn bản qua cloud trước khi chạy; toàn bộ dòng được dịch sang tiếng Việt tự nhiên, gắn cờ rõ các dòng quá dài/nhanh (`line_too_long`, `cps_high`). | [ ] |
+| UAT-4.3 | Sửa tay 1 câu dịch, sau đó bấm dịch lại toàn track (không bật ghi đè) | Câu đã sửa tay vẫn được giữ nguyên 100%, không bị ghi đè âm thầm; lịch sử phiên bản ghi nhận đầy đủ. | [ ] |
+
+*(Các mục UAT của Phase 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành Phase 5.)*
 
 ---
 

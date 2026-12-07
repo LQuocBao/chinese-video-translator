@@ -48,13 +48,26 @@ class Settings(BaseSettings):
     asr_model_default: str = "medium"
     asr_compute_type: str = "int8_float16"
     ocr_device: str = "auto"
-    translation_provider_default: str = ""
+    translation_provider_default: str = "gemini"
 
     # Backend-only keys (never returned to frontend)
     openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str = "gpt-4o-mini"
+
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "llama-3.3-70b-versatile"
+
     deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com/v1"
+    deepseek_model: str = "deepseek-chat"
+
     local_translation_base_url: str = ""
+    local_translation_model: str = "qwen2.5:7b"
 
     @property
     def cors_origins_list(self) -> list[str]:

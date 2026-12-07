@@ -8,11 +8,11 @@ Status: CLOSED = decided, do not change without user approval. OPEN = must be de
 | D-002 | Heavy stack (Docker, PostgreSQL, Redis) | CLOSED for v1 | Accepted for first release. Keep repositories + `ExecutionBackend` so SQLite + DB queue stays possible for Tauri later. JSONB via `JSON().with_variant(JSONB,"postgresql")`. | User |
 | D-003 | Python environments | CLOSED | Separate venv per ASR (`Python 3.12`, `faster-whisper 1.2.1`, `av<16`), OCR (`Python 3.11`, `paddlepaddle-gpu 3.3.1`, `paddleocr 3.7.0`), and local-translation worker. Confirmed `protobuf`/`numpy`/`nvidia-cublas`/`nvidia-cudnn` conflicts. | Spike S2 (2026-11-30) |
 | D-004 | Time unit | CLOSED | Integer milliseconds, `_ms` suffix, BIGINT. | Architecture |
-| D-005 | Default translation provider (cloud) | OPEN | Ask user. Interface must support several. | User |
+| D-005 | Default translation provider (cloud) | CLOSED | Free-tier friendly cloud adapters: `Google Gemini` (default free tier, strong zh->vi) + `OpenAI-compatible` adapter supporting **Groq** (`https://api.groq.com/openai/v1`), OpenRouter, DeepSeek, and OpenAI via backend-only config. | User (2026-12-05) |
 | D-006 | Preview rendering | CLOSED | Playback uses generated H.264/AAC `+faststart` proxy served with HTTP Range (`206`). Subtitle preview rendered from ASS via `jassub@2.5.38` (`jassub-worker-modern.wasm`), visually verified to match FFmpeg `libass` output on Vietnamese diacritics. | Spike S4 (2026-11-30) |
 | D-007 | Local API security | CLOSED | Per-launch token + Origin/Host validation + loopback bind. | Architecture |
 | D-008 | Undo/redo | CLOSED | Client operation stack replays inverse ops via API; server keeps entry versions. | Architecture |
-| D-009 | Local translation model/runtime | OPEN | Ask user (model + runtime, e.g. a local inference server). Must not run concurrently with ASR on 6 GB VRAM by default. | User |
+| D-009 | Local translation model/runtime | CLOSED | Adapter for **Ollama** (OpenAI-compatible endpoint `http://127.0.0.1:11434/v1`, recommended model `qwen2.5:7b` for 6 GB VRAM, sequential behind GPU lock). Reports truthful `not_configured` / `unavailable` health status until Ollama is installed. | User (2026-12-05) |
 | D-010 | Default Whisper model/compute type | VERIFY | Initial verified default for ~6 GB VRAM (RTX 4050): `medium` + `int8_float16` (`1115 MiB` peak VRAM, RTF `0.022`) with `GPU_CONCURRENCY_LIMIT=1`. Final CER comparison vs `large-v3` `int8_float16` in Phase 2 benchmark. | Spike S5 (2026-11-30) / Phase 2 |
 | D-011 | UI language | CLOSED | Vietnamese default, English available. | User-facing |
 | D-012 | Subtitle style defaults | VERIFY | See `SUBTITLE_STYLE_RULES.md`. Tune with real samples. | Phase 5 |
