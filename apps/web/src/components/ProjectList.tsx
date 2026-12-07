@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Archive, Film, FolderPlus, Layers, Search } from "lucide-react";
+import Link from "next/link";
+import { Archive, ExternalLink, Film, FolderPlus, Layers, Search } from "lucide-react";
 import type { Project, RightsStatus } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -139,21 +140,30 @@ export function ProjectList({
                 )}
               </div>
 
-              {!project.archived_at && (
-                <button
-                  type="button"
-                  disabled={archivingId === project.id}
-                  onClick={() => void onArchive(project.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/projects/${encodeURIComponent(project.id)}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                 >
-                  <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {archivingId === project.id
-                      ? t("projects.archiving")
-                      : t("projects.archiveAction")}
-                  </span>
-                </button>
-              )}
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("projects.openWorkspace")}</span>
+                </Link>
+                {!project.archived_at && (
+                  <button
+                    type="button"
+                    disabled={archivingId === project.id}
+                    onClick={() => void onArchive(project.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {archivingId === project.id
+                        ? t("projects.archiving")
+                        : t("projects.archiveAction")}
+                    </span>
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

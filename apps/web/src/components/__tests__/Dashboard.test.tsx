@@ -113,7 +113,7 @@ describe("DashboardPage", () => {
 
     // Switch language VI -> EN
     fireEvent.click(screen.getByRole("button", { name: "Ngôn ngữ" }));
-    expect(screen.getByText("Projects")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Projects" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
 
     // Toggle dark -> light -> dark

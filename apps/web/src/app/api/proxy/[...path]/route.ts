@@ -31,16 +31,15 @@ async function forward(
 
   const token = resolveLaunchToken();
   const headers = new Headers();
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
+  const forwardHeaders = ["content-type", "if-match", "idempotency-key", "range"];
+  for (const h of forwardHeaders) {
+    const val = request.headers.get(h);
+    if (val) headers.set(h, val);
+  }
   if (token) headers.set("x-app-token", token);
-  const ifMatch = request.headers.get("if-match");
-  if (ifMatch) headers.set("if-match", ifMatch);
-  const idemKey = request.headers.get("idempotency-key");
-  if (idemKey) headers.set("idempotency-key", idemKey);
 
   const method = request.method;
-  const body = method === "GET" || method === "HEAD" ? undefined : await request.text();
+  const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
 
   try {
     const upstream = await fetch(targetUrl, {
@@ -49,12 +48,23 @@ async function forward(
       body,
       cache: "no-store",
     });
-    const text = await upstream.text();
-    return new NextResponse(text, {
+
+    const respHeaders = new Headers();
+    const passHeaders = [
+      "content-type",
+      "content-length",
+      "content-range",
+      "accept-ranges",
+      "content-disposition",
+    ];
+    for (const h of passHeaders) {
+      const val = upstream.headers.get(h);
+      if (val) respHeaders.set(h, val);
+    }
+
+    return new NextResponse(upstream.body, {
       status: upstream.status,
-      headers: {
-        "content-type": upstream.headers.get("content-type") ?? "application/json",
-      },
+      headers: respHeaders,
     });
   } catch {
     return NextResponse.json(

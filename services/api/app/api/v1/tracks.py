@@ -9,12 +9,20 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.entities import Project, SubtitleEntry, SubtitleTrack
+from app.schemas.editor import (
+    BulkEntryActionRequest,
+    BulkOperationResponse,
+    ShiftTrackRequest,
+    SubtitleEntryCreateRequest,
+    TrackUpdateRequest,
+)
 from app.schemas.tracks import (
     SubtitleEntryListResponse,
     SubtitleEntryResponse,
     SubtitleTrackListResponse,
     SubtitleTrackResponse,
 )
+from app.services.editor import EditorService
 
 router = APIRouter(tags=["tracks"])
 
@@ -87,3 +95,47 @@ def list_track_entries(
         next_cursor=next_cursor,
         total=total,
     )
+
+
+@router.patch("/tracks/{track_id}", response_model=SubtitleTrackResponse)
+def update_track(
+    track_id: uuid.UUID,
+    payload: TrackUpdateRequest,
+    db: Session = Depends(get_db),
+) -> SubtitleTrackResponse:
+    track = EditorService(db).update_track(track_id, payload)
+    return SubtitleTrackResponse.model_validate(track)
+
+
+@router.post(
+    "/tracks/{track_id}/entries",
+    response_model=SubtitleEntryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_track_entry(
+    track_id: uuid.UUID,
+    payload: SubtitleEntryCreateRequest,
+    db: Session = Depends(get_db),
+) -> SubtitleEntryResponse:
+    entry = EditorService(db).create_entry(track_id, payload)
+    return SubtitleEntryResponse.model_validate(entry)
+
+
+@router.post("/tracks/{track_id}/entries/bulk", response_model=BulkOperationResponse)
+def bulk_update_entries(
+    track_id: uuid.UUID,
+    payload: BulkEntryActionRequest,
+    db: Session = Depends(get_db),
+) -> BulkOperationResponse:
+    count = EditorService(db).bulk_update(track_id, payload)
+    return BulkOperationResponse(updated_count=count)
+
+
+@router.post("/tracks/{track_id}/entries/shift", response_model=BulkOperationResponse)
+def shift_track_entries(
+    track_id: uuid.UUID,
+    payload: ShiftTrackRequest,
+    db: Session = Depends(get_db),
+) -> BulkOperationResponse:
+    count = EditorService(db).shift_range(track_id, payload)
+    return BulkOperationResponse(updated_count=count)

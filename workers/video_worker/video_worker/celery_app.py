@@ -16,7 +16,7 @@ celery_app = Celery(
     "cvt_video_worker",
     broker=BROKER_URL,
     backend=RESULT_BACKEND,
-    include=["video_worker.tasks.health", "video_worker.tasks.media"],
+    include=["video_worker.tasks.health", "video_worker.tasks.media", "video_worker.tasks.export"],
 )
 
 celery_app.conf.update(

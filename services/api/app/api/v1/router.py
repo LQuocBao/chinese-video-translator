@@ -3,6 +3,8 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    entries,
+    exports,
     fusion,
     glossary,
     jobs,
@@ -24,5 +26,7 @@ api_v1_router.include_router(recognition.router)
 api_v1_router.include_router(subtitles.router)
 api_v1_router.include_router(fusion.router)
 api_v1_router.include_router(tracks.router)
+api_v1_router.include_router(entries.router)
 api_v1_router.include_router(glossary.router)
 api_v1_router.include_router(translation.router)
+api_v1_router.include_router(exports.router)

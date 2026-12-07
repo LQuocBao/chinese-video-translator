@@ -5,13 +5,15 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_execution_backend
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.db.session import get_db
+from app.models.entities import MediaFile
 from app.providers.execution.base import ExecutionBackend
 from app.schemas.jobs import JobResponse
 from app.schemas.media import (
@@ -193,3 +195,42 @@ def enqueue_proxy(
         job_settings=req.model_dump(),
     )
     return JobResponse.model_validate(job)
+
+
+@router.get("/media/{media_id}/waveform")
+def get_media_waveform(
+    media_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    service = MediaService(db, settings)
+    source = service.get_media(media_id)
+    wf_media = db.scalar(
+        select(MediaFile)
+        .where(MediaFile.project_id == source.project_id, MediaFile.role == "waveform")
+        .order_by(MediaFile.created_at.desc())
+    )
+    if wf_media is None:
+        return JSONResponse(content={"duration_ms": source.duration_ms or 0, "peaks": []})
+    path = service.resolve_media_path(wf_media)
+    return Response(content=path.read_text(encoding="utf-8"), media_type="application/json")
+
+
+@router.get("/media/{media_id}/thumbnails")
+def list_media_thumbnails(
+    media_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MediaListResponse:
+    source = MediaService(db, settings).get_media(media_id)
+    thumbs = list(
+        db.scalars(
+            select(MediaFile)
+            .where(MediaFile.project_id == source.project_id, MediaFile.role == "thumbnail")
+            .order_by(MediaFile.original_name.asc())
+        ).all()
+    )
+    return MediaListResponse(
+        items=[MediaFileResponse.model_validate(t) for t in thumbs],
+        total=len(thumbs),
+    )

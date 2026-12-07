@@ -35,7 +35,13 @@
 | UAT-4.2 | Chạy ước tính chi phí, xác nhận quyền riêng tư cloud và dịch 1 track phụ đề | Hệ thống hiện thông báo gửi văn bản qua cloud trước khi chạy; toàn bộ dòng được dịch sang tiếng Việt tự nhiên, gắn cờ rõ các dòng quá dài/nhanh (`line_too_long`, `cps_high`). | [ ] |
 | UAT-4.3 | Sửa tay 1 câu dịch, sau đó bấm dịch lại toàn track (không bật ghi đè) | Câu đã sửa tay vẫn được giữ nguyên 100%, không bị ghi đè âm thầm; lịch sử phiên bản ghi nhận đầy đủ. | [ ] |
 
-*(Các mục UAT của Phase 5 sẽ được tự động bổ sung vào đây sau khi hoàn thành Phase 5.)*
+### Từ Phase 5 — Trình sửa phụ đề & Xuất video (Hoàn tất Mốc 1)
+| Mã | Kịch bản kiểm tra | Kết quả mong đợi | Trạng thái (Bạn tích khi test) |
+|---|---|---|---|
+| UAT-5.1 | Mở 1 dự án (`/projects/[id]`), bấm vào 1 dòng phụ đề rồi chỉnh sửa chữ tiếng Việt | Video tự tua tới đúng đầu câu; phụ đề xem trước **JASSUB** cập nhật khớp; trạng thái chuyển *Đang lưu... → Đã lưu*; bấm Hoàn tác / Làm lại hoạt động đúng. | [ ] |
+| UAT-5.2 | Thử Tách đôi, Gộp dòng sau, Dời giờ (`+500ms`), Tìm kiếm / Lọc cảnh báo QA | Tách/gộp/dời giờ mượt; danh sách cuộn mượt; cả **Theme Sáng & Tối** hiển thị rõ ràng, không tràn bố cục. | [ ] |
+| UAT-5.3 | Bấm **Xuất phụ đề / Video**: xuất SRT, ASS, và MP4 (thử cả `Hard-sub` + `Che vùng chữ Trung` + `Xuất thử 30 giây`) | Video MP4 xuất ra giữ nguyên âm thanh gốc và tỷ lệ khung hình nguồn (ngang ra ngang, dọc ra dọc); font `Noto Sans` / `Be Vietnam Pro` hiển thị đầy đủ dấu tiếng Việt. | [ ] |
+| UAT-5.4 | Mở trang **Cài đặt** (`/settings`) kiểm tra hệ thống | Hiển thị rõ tình trạng FFmpeg, GPU RTX 4050, dung lượng đĩa và các provider dịch thuật (không lộ API key). | [ ] |
 
 ---
 

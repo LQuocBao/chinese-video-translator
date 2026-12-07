@@ -1,11 +1,21 @@
 import type {
   ApiErrorEnvelope,
   CapabilitiesResponse,
+  ExportJob,
   HealthResponse,
+  JobFanoutResponse,
+  MediaFile,
+  MediaListResponse,
+  ProcessingJob,
   Project,
   ProjectCreateInput,
   ProjectDeleteResponse,
   ProjectListResponse,
+  SubtitleEntry,
+  SubtitleEntryListResponse,
+  SubtitleStyleSettings,
+  SubtitleTrackListResponse,
+  TranslationSettingsResponse,
 } from "./types";
 
 export class ApiClientError extends Error {
@@ -20,10 +30,11 @@ export class ApiClientError extends Error {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const isFormData = init?.body instanceof FormData;
   const response = await fetch(`/api/proxy${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -37,7 +48,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
       if (data.error?.code) code = data.error.code;
       if (data.error?.message) message = data.error.message;
     } catch {
-      // Keep default error message when body is not JSON
+      // Non-JSON error body
     }
     throw new ApiClientError(code, message, response.status);
   }
@@ -54,6 +65,10 @@ export const apiClient = {
     return apiFetch<CapabilitiesResponse>("/system/capabilities");
   },
 
+  getTranslationSettings(): Promise<TranslationSettingsResponse> {
+    return apiFetch<TranslationSettingsResponse>("/settings/translation");
+  },
+
   listProjects(params?: {
     includeArchived?: boolean;
     search?: string;
@@ -63,6 +78,10 @@ export const apiClient = {
     if (params?.search?.trim()) query.set("search", params.search.trim());
     const qs = query.toString();
     return apiFetch<ProjectListResponse>(`/projects${qs ? `?${qs}` : ""}`);
+  },
+
+  getProject(projectId: string): Promise<Project> {
+    return apiFetch<Project>(`/projects/${encodeURIComponent(projectId)}`);
   },
 
   createProject(payload: ProjectCreateInput): Promise<Project> {
@@ -76,5 +95,149 @@ export const apiClient = {
     return apiFetch<ProjectDeleteResponse>(`/projects/${encodeURIComponent(projectId)}`, {
       method: "DELETE",
     });
+  },
+
+  listMedia(projectId: string): Promise<MediaListResponse> {
+    return apiFetch<MediaListResponse>(`/projects/${encodeURIComponent(projectId)}/media`);
+  },
+
+  uploadMedia(projectId: string, file: File): Promise<MediaFile> {
+    const fd = new FormData();
+    fd.append("file", file);
+    return apiFetch<MediaFile>(`/projects/${encodeURIComponent(projectId)}/media/upload`, {
+      method: "POST",
+      body: fd,
+    });
+  },
+
+  enqueueProxy(mediaId: string): Promise<ProcessingJob> {
+    return apiFetch<ProcessingJob>(`/media/${encodeURIComponent(mediaId)}/proxy`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+  },
+
+  enqueueAsr(projectId: string): Promise<JobFanoutResponse> {
+    return apiFetch<JobFanoutResponse>(
+      `/projects/${encodeURIComponent(projectId)}/recognition/asr`,
+      { method: "POST", body: JSON.stringify({}) },
+    );
+  },
+
+  enqueueOcr(projectId: string): Promise<JobFanoutResponse> {
+    return apiFetch<JobFanoutResponse>(
+      `/projects/${encodeURIComponent(projectId)}/recognition/ocr`,
+      { method: "POST", body: JSON.stringify({ roi_mode: "bottom_band" }) },
+    );
+  },
+
+  getJob(jobId: string): Promise<ProcessingJob> {
+    return apiFetch<ProcessingJob>(`/jobs/${encodeURIComponent(jobId)}`);
+  },
+
+  listTracks(projectId: string): Promise<SubtitleTrackListResponse> {
+    return apiFetch<SubtitleTrackListResponse>(
+      `/projects/${encodeURIComponent(projectId)}/tracks`,
+    );
+  },
+
+  listEntries(trackId: string): Promise<SubtitleEntryListResponse> {
+    return apiFetch<SubtitleEntryListResponse>(
+      `/tracks/${encodeURIComponent(trackId)}/entries?limit=500`,
+    );
+  },
+
+  patchEntry(
+    entryId: string,
+    version: number,
+    payload: {
+      start_ms?: number;
+      end_ms?: number;
+      translated_text?: string;
+      status?: string;
+      restore?: boolean;
+    },
+  ): Promise<SubtitleEntry> {
+    return apiFetch<SubtitleEntry>(`/entries/${encodeURIComponent(entryId)}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(version) },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  splitEntry(entryId: string, splitAtMs: number): Promise<{ first: SubtitleEntry; second: SubtitleEntry }> {
+    return apiFetch<{ first: SubtitleEntry; second: SubtitleEntry }>(
+      `/entries/${encodeURIComponent(entryId)}/split`,
+      {
+        method: "POST",
+        body: JSON.stringify({ split_at_ms: splitAtMs }),
+      },
+    );
+  },
+
+  mergeEntry(entryId: string, otherEntryId: string): Promise<SubtitleEntry> {
+    return apiFetch<SubtitleEntry>(`/entries/${encodeURIComponent(entryId)}/merge`, {
+      method: "POST",
+      body: JSON.stringify({ other_entry_id: otherEntryId }),
+    });
+  },
+
+  bulkShiftTrack(trackId: string, shiftMs: number): Promise<{ updated_count: number }> {
+    return apiFetch<{ updated_count: number }>(
+      `/tracks/${encodeURIComponent(trackId)}/entries/bulk`,
+      {
+        method: "POST",
+        body: JSON.stringify({ shift_ms: shiftMs }),
+      },
+    );
+  },
+
+  translateTrack(trackId: string, cloudPrivacyConfirmed: boolean): Promise<{ id: string; status: string }> {
+    return apiFetch<{ id: string; status: string }>(
+      `/tracks/${encodeURIComponent(trackId)}/translate`,
+      {
+        method: "POST",
+        body: JSON.stringify({ cloud_privacy_confirmed: cloudPrivacyConfirmed }),
+      },
+    );
+  },
+
+  createExport(
+    projectId: string,
+    payload: {
+      selected_track_ids: string[];
+      format: "srt" | "ass" | "mp4";
+      burn_mode: "hard" | "soft_mux";
+      original_subtitle_mode: "keep" | "cover_region" | "disable_embedded";
+      use_nvenc: boolean;
+      style_settings: SubtitleStyleSettings;
+      region_masks?: Array<{ x: number; y: number; w: number; h: number; fill: string }>;
+    },
+  ): Promise<ExportJob> {
+    return apiFetch<ExportJob>(`/projects/${encodeURIComponent(projectId)}/exports`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  createPreviewExport(
+    projectId: string,
+    payload: {
+      selected_track_ids: string[];
+      start_ms: number;
+      duration_ms: number;
+      original_subtitle_mode: "keep" | "cover_region" | "disable_embedded";
+      use_nvenc: boolean;
+      style_settings: SubtitleStyleSettings;
+    },
+  ): Promise<ExportJob> {
+    return apiFetch<ExportJob>(`/projects/${encodeURIComponent(projectId)}/exports/preview`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getExport(exportId: string): Promise<ExportJob> {
+    return apiFetch<ExportJob>(`/exports/${encodeURIComponent(exportId)}`);
   },
 };

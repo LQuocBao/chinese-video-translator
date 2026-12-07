@@ -17,7 +17,7 @@ Status: CLOSED = decided, do not change without user approval. OPEN = must be de
 | D-011 | UI language | CLOSED | Vietnamese default, English available. | User-facing |
 | D-012 | Subtitle style defaults | VERIFY | See `SUBTITLE_STYLE_RULES.md`. Tune with real samples. | Phase 5 |
 | D-013 | Hard-sub export strategy for very long files | OPEN | Single render vs segmented render + concat. Decide after measuring in Phase 5/6. | Phase 5/6 |
-| D-014 | Font set for Vietnamese ASS rendering | OPEN | Pick licensed fonts with full diacritic coverage; record license. | Phase 5 |
+| D-014 | Font set for Vietnamese ASS rendering | CLOSED | Bundled SIL Open Font License 1.1 (OFL) fonts: **Noto Sans** (primary) and **Be Vietnam Pro** (secondary), with full Vietnamese diacritic coverage verified for both `JASSUB` and `FFmpeg libass` via `fontsdir`. | User (2026-12-07) |
 | D-020 | Short-clip duration range | OPEN | Ask user for min / target / max clip length and padding. Until then, expose as settings with no hardcoded default beyond a placeholder the user must confirm. | User |
 | D-021 | Timeline reference | CLOSED | Each episode has its own timeline starting at 0 ms. Earlier "project timeline" wording means the episode timeline. Clips never cross episodes in this release. | Architecture |
 | D-022 | Auto-split authority | CLOSED | Proposals only; user reviews, adjusts and approves. Only approved clips are exported for publishing. | Product |

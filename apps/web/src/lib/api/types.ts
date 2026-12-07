@@ -51,6 +51,120 @@ export interface ProjectDeleteResponse {
   archived_at: string | null;
 }
 
+export interface MediaFile {
+  id: string;
+  project_id: string;
+  episode_id: string | null;
+  role: string;
+  original_name: string;
+  storage_key: string;
+  mime_type: string | null;
+  size_bytes: number;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  video_codec: string | null;
+  audio_codec: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface MediaListResponse {
+  items: MediaFile[];
+  total: number;
+}
+
+export interface ProcessingJob {
+  id: string;
+  project_id: string;
+  episode_id: string | null;
+  job_type: string;
+  status: string;
+  progress_percent: number | null;
+  current_stage: string | null;
+  error_message: string | null;
+}
+
+export interface JobFanoutResponse {
+  jobs: ProcessingJob[];
+  total: number;
+}
+
+export interface SubtitleTrack {
+  id: string;
+  project_id: string;
+  episode_id: string | null;
+  track_type: string;
+  language: string;
+  label: string;
+  is_visible_default: boolean;
+  source_kind: string;
+}
+
+export interface SubtitleTrackListResponse {
+  items: SubtitleTrack[];
+  total: number;
+}
+
+export interface SubtitleEntry {
+  id: string;
+  track_id: string;
+  start_ms: number;
+  end_ms: number;
+  source_text: string | null;
+  translated_text: string | null;
+  source_type: string;
+  confidence: number | null;
+  status: string;
+  flags: string[];
+  order_index: number;
+  version: number;
+}
+
+export interface SubtitleEntryListResponse {
+  items: SubtitleEntry[];
+  next_cursor: string | null;
+  total: number;
+}
+
+export interface SubtitleStyleSettings {
+  font_name: string;
+  font_size_pct: number;
+  primary_color: string;
+  outline_color: string;
+  outline: number;
+  shadow: number;
+  alignment: number;
+  margin_v_pct: number;
+}
+
+export interface ExportJob {
+  id: string;
+  project_id: string;
+  status: string;
+  format: "srt" | "ass" | "mp4";
+  burn_mode: "hard" | "soft_mux";
+  is_preview: boolean;
+  video_encoder: string | null;
+  output_media_file_id: string | null;
+  error_message: string | null;
+}
+
+export interface ProviderHealthItem {
+  provider_name: string;
+  is_cloud: boolean;
+  configured: boolean;
+  available: boolean;
+  status: string;
+  model_name: string | null;
+  detail: string | null;
+}
+
+export interface TranslationSettingsResponse {
+  default_provider: string;
+  providers: ProviderHealthItem[];
+}
+
 export interface WorkerHealth {
   backend: string;
   broker_reachable: boolean;
