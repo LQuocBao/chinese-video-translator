@@ -25,7 +25,7 @@ Status: CLOSED = decided, do not change without user approval. OPEN = must be de
 | D-024 | Series import shape | CLOSED | Support both a folder of episode files and a single long file. | User |
 | D-025 | Coding tool and agent configuration | CLOSED | Development uses the Google Antigravity IDE. Rules in `AGENTS.md` + `.agents/rules/`, skills in `.agents/skills/`. User keeps permission preset at Default or Request Review (no Turbo). | User |
 | D-016 | Orientation/framing | CLOSED | Output aspect ratio and orientation equal the source. No crop, reframe or pad. Resolution defaults to source; presets may cap it without changing aspect. | User |
-| D-017 | Target social platforms for presets | OPEN | Ask user which platforms. Until then use generic presets. Agent verifies current official specs and records source/date. | User |
+| D-017 | Target social platforms for presets | CLOSED | User selected: Facebook Reels, TikTok, YouTube Shorts, Telegram, X (Twitter). Official specs verified 2026-12-07; seeded into `export_presets` with `source_note` and `verified_on`. Output still obeys D-016 (never crop/pad/reframe). | User |
 | D-018 | Rights and sourcing | CLOSED | No URL downloading, no auto watermark removal, no auto-posting; per-project rights note only. | Product |
 | D-019 | Primary output | CLOSED | Hard-sub MP4 with original audio is the primary deliverable; soft-mux/SRT/ASS secondary. | User |
 | D-015 | Import of existing external subtitles | CLOSED | Supported as separate source track. | PRD v2 |

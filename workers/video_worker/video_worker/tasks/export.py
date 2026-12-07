@@ -65,6 +65,7 @@ def run_export_job_core(
 
     masks = [RegionMask(**m) for m in (job.region_masks or [])]
     time_range = job.time_range_ms or {}
+    is_clip = (not job.is_preview) and ("start_ms" in time_range and "end_ms" in time_range)
     options = RenderOptions(
         burn_mode=job.burn_mode,
         container=ext,
@@ -75,6 +76,12 @@ def run_export_job_core(
         is_preview=job.is_preview,
         preview_start_ms=int(time_range.get("start_ms", 0)),
         preview_duration_ms=int(time_range.get("duration_ms", 30_000)),
+        clip_start_ms=int(time_range["start_ms"]) if is_clip else None,
+        clip_end_ms=int(time_range["end_ms"]) if is_clip else None,
+        max_width=style_cfg.get("max_width"),
+        max_height=style_cfg.get("max_height"),
+        max_fps=style_cfg.get("max_fps"),
+        gop_s=style_cfg.get("gop_s"),
         audio_stream_index=style_cfg.get("audio_stream_index"),
     )
 

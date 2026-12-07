@@ -47,6 +47,8 @@ class MediaProbeResult:
     audio_streams: list[AudioStreamInfo] = field(default_factory=list)
     subtitle_streams: list[SubtitleStreamInfo] = field(default_factory=list)
     raw_format_name: str | None = None
+    video_duration_ms: int | None = None
+    audio_duration_ms: int | None = None
 
     def to_metadata_dict(self) -> dict[str, Any]:
         return {
@@ -238,6 +240,18 @@ def probe_media(file_path: Path, ffprobe_bin: str = "ffprobe") -> MediaProbeResu
     r_fps = _parse_fps(r_fps_str)
     is_vfr = bool(avg_fps and r_fps and abs(avg_fps - r_fps) > 0.5)
 
+    def _stream_duration_ms(stream: dict[str, Any] | None) -> int | None:
+        if not stream or stream.get("duration") is None:
+            return None
+        try:
+            return max(0, int(round(float(stream["duration"]) * 1000)))
+        except (ValueError, TypeError):
+            return None
+
+    first_audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    video_duration_ms = _stream_duration_ms(video_stream)
+    audio_duration_ms = _stream_duration_ms(first_audio_stream)
+
     return MediaProbeResult(
         duration_ms=duration_ms,
         size_bytes=size_bytes,
@@ -254,4 +268,6 @@ def probe_media(file_path: Path, ffprobe_bin: str = "ffprobe") -> MediaProbeResu
         audio_streams=audio_streams,
         subtitle_streams=subtitle_streams,
         raw_format_name=fmt.get("format_name"),
+        video_duration_ms=video_duration_ms,
+        audio_duration_ms=audio_duration_ms,
     )

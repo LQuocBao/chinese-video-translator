@@ -4,10 +4,12 @@ import React, { use, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, Languages, Redo2, Undo2, Upload } from "lucide-react";
 import { Header } from "@/components/Header";
+import { ClipsAndPublishPanel } from "@/components/editor/ClipsAndPublishPanel";
 import { ExportModal } from "@/components/editor/ExportModal";
 import { VideoPreviewPlayer } from "@/components/editor/VideoPreviewPlayer";
 import { VirtualizedSubtitleList } from "@/components/editor/VirtualizedSubtitleList";
 import { useProjectWorkspace } from "@/features/editor/useProjectWorkspace";
+import type { RegionMaskInput } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function ProjectWorkspacePage({
@@ -22,6 +24,13 @@ export default function ProjectWorkspacePage({
   const [seekMs, setSeekMs] = useState<number | null>(null);
   const [currentMs, setCurrentMs] = useState<number>(0);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [showSafeZone, setShowSafeZone] = useState<boolean>(false);
+  const [safeZonePresetId, setSafeZonePresetId] = useState<string>("");
+  const [coverRegions, setCoverRegions] = useState<RegionMaskInput[]>([]);
+
+  const activeSafeZonePreset =
+    ws.exportPresets.find((p) => p.id === safeZonePresetId) ?? ws.exportPresets[0] ?? null;
+  const activeSafeZone = showSafeZone ? (activeSafeZonePreset?.settings?.safe_zone ?? null) : null;
 
   const proxyMedia = ws.mediaList.find((m) => m.role === "proxy");
   const sourceMedia = ws.mediaList.find((m) => m.role === "source_video");
@@ -138,6 +147,8 @@ export default function ProjectWorkspacePage({
                 style={ws.style}
                 seekMs={seekMs}
                 onTimeUpdateMs={setCurrentMs}
+                safeZone={activeSafeZone}
+                coverRegions={coverRegions}
               />
             ) : (
               <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
@@ -205,6 +216,25 @@ export default function ProjectWorkspacePage({
                 </label>
               </div>
             </section>
+
+            {ws.project && (
+              <ClipsAndPublishPanel
+                project={ws.project}
+                episodeId={ws.project.episodes[0]?.id ?? null}
+                currentTimeMs={currentMs}
+                clips={ws.clips}
+                exportPresets={ws.exportPresets}
+                selectedSafeZonePresetId={activeSafeZonePreset?.id ?? ""}
+                showSafeZone={showSafeZone}
+                coverRegions={coverRegions}
+                onSeekMs={setSeekMs}
+                onToggleSafeZone={setShowSafeZone}
+                onChangeSafeZonePreset={setSafeZonePresetId}
+                onChangeCoverRegions={setCoverRegions}
+                onRefreshClips={ws.refreshClips}
+                onProjectUpdated={ws.setProject}
+              />
+            )}
           </div>
 
           <div className="space-y-3 lg:col-span-7">
@@ -318,6 +348,11 @@ export default function ProjectWorkspacePage({
         projectId={id}
         selectedTrackIds={ws.visibleTrackIds}
         style={ws.style}
+        clips={ws.clips}
+        coverRegions={coverRegions}
+        exportPresets={ws.exportPresets}
+        stylePresets={ws.stylePresets}
+        onApplyStylePreset={ws.setStyle}
         onClose={() => setExportOpen(false)}
       />
     </div>

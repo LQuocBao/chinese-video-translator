@@ -105,6 +105,33 @@ def resolve_overlap_entries(entries: list[ExportEntry]) -> list[ExportEntry]:
     return resolved
 
 
+def rebase_entries_for_clip(
+    entries: list[ExportEntry],
+    clip_start_ms: int,
+    clip_end_ms: int,
+) -> list[ExportEntry]:
+    """Filter and rebase subtitle entries to a 0-based clip timeline [0, clip_end - clip_start]."""
+    if clip_end_ms <= clip_start_ms:
+        return []
+    rebased: list[ExportEntry] = []
+    for item in entries:
+        if item.end_ms <= clip_start_ms or item.start_ms >= clip_end_ms:
+            continue
+        new_start = max(0, item.start_ms - clip_start_ms)
+        new_end = min(clip_end_ms, item.end_ms) - clip_start_ms
+        if new_end <= new_start:
+            continue
+        rebased.append(
+            ExportEntry(
+                start_ms=new_start,
+                end_ms=new_end,
+                text=item.text,
+                track_type=item.track_type,
+            )
+        )
+    return rebased
+
+
 def render_srt(entries: list[ExportEntry]) -> str:
     clean = resolve_overlap_entries(entries)
     blocks: list[str] = []
@@ -125,7 +152,10 @@ def render_ass(
     cfg = style or SubtitleStyleConfig()
     play_x = max(2, display_width)
     play_y = max(2, display_height)
-    font_px = max(16, int(round(play_y * (cfg.font_size_pct / 100.0))))
+    # Orientation-aware sizing: scale font against the shorter display dimension so
+    # portrait (9:16) and square (1:1) videos do not get oversized text.
+    ref_dim = min(play_x, play_y)
+    font_px = max(16, int(round(ref_dim * (cfg.font_size_pct / 100.0))))
     ocr_font_px = max(14, int(round(font_px * 0.88)))
     margin_l = max(8, int(round(play_x * (cfg.margin_l_pct / 100.0))))
     margin_r = max(8, int(round(play_x * (cfg.margin_r_pct / 100.0))))

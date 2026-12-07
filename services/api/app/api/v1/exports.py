@@ -19,6 +19,13 @@ from app.schemas.export import (
     ExportJobResponse,
     PreviewExportRequest,
 )
+from app.schemas.publishing import (
+    BatchExportRequest,
+    BatchExportResponse,
+    BatchExportStatusResponse,
+    ExportValidationRequest,
+    ExportValidationResponse,
+)
 from app.services.export import FONTS_DIR, ExportService
 
 router = APIRouter(tags=["exports"])
@@ -54,6 +61,58 @@ def create_preview_export(
 ) -> ExportJobResponse:
     job = ExportService(db, settings, execution).create_preview_export(project_id, payload)
     return ExportJobResponse.model_validate(job)
+
+
+@router.post(
+    "/projects/{project_id}/exports/validate",
+    response_model=ExportValidationResponse,
+)
+def validate_export(
+    project_id: uuid.UUID,
+    payload: ExportValidationRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    execution: ExecutionBackend = Depends(get_execution_backend),
+) -> ExportValidationResponse:
+    return ExportService(db, settings, execution).validate_export(project_id, payload)
+
+
+@router.post(
+    "/projects/{project_id}/exports/batch",
+    response_model=BatchExportResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def create_batch_export(
+    project_id: uuid.UUID,
+    payload: BatchExportRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    execution: ExecutionBackend = Depends(get_execution_backend),
+) -> BatchExportResponse:
+    res = ExportService(db, settings, execution).create_batch_export(project_id, payload)
+    return BatchExportResponse(
+        batch_id=res.batch_id,
+        jobs=[ExportJobResponse.model_validate(j) for j in res.jobs],
+    )
+
+
+@router.get("/export-batches/{batch_id}", response_model=BatchExportStatusResponse)
+def get_batch_status(
+    batch_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    execution: ExecutionBackend = Depends(get_execution_backend),
+) -> BatchExportStatusResponse:
+    res = ExportService(db, settings, execution).get_batch_status(batch_id)
+    return BatchExportStatusResponse(
+        batch_id=res.batch_id,
+        total=res.total,
+        completed=res.completed,
+        failed=res.failed,
+        running=res.running,
+        queued=res.queued,
+        jobs=[ExportJobResponse.model_validate(j) for j in res.jobs],
+    )
 
 
 @router.get("/projects/{project_id}/exports/preview-ass")

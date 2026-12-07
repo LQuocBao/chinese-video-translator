@@ -65,6 +65,9 @@ class ExportJobResponse(BaseModel):
 
     id: uuid.UUID
     project_id: uuid.UUID
+    clip_id: uuid.UUID | None = None
+    preset_id: uuid.UUID | None = None
+    batch_id: uuid.UUID | None = None
     status: str
     selected_track_ids: list[str]
     format: str

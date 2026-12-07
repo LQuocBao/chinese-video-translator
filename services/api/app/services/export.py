@@ -11,22 +11,34 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.models.entities import (
+    Clip,
     Episode,
     ExportJob,
+    ExportPreset,
     MediaFile,
     Project,
     SubtitleEntry,
     SubtitleTrack,
 )
 from app.providers.execution.base import ExecutionBackend
+from app.providers.media.export_renderer import compute_target_display_dimensions
 from app.providers.media.ffmpeg import check_disk_preflight
 from app.providers.subtitles.exporter import (
     ExportEntry,
     SubtitleStyleConfig,
+    rebase_entries_for_clip,
     render_ass,
     render_srt,
 )
 from app.schemas.export import ExportCreateRequest, PreviewExportRequest
+from app.schemas.publishing import (
+    BatchExportRequest,
+    BatchExportResponse,
+    BatchExportStatusResponse,
+    ExportValidationItem,
+    ExportValidationRequest,
+    ExportValidationResponse,
+)
 
 FONTS_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 
@@ -384,3 +396,336 @@ class ExportService:
         if not file_path.is_file():
             raise AppError("NOT_FOUND", "Output file missing on disk.", status_code=404)
         return file_path, media.original_name, media.mime_type or "application/octet-stream"
+
+    @staticmethod
+    def _orientation_label(disp_w: int, disp_h: int) -> str:
+        if disp_w > disp_h:
+            return "landscape"
+        if disp_h > disp_w:
+            return "portrait"
+        return "square"
+
+    def validate_export(
+        self, project_id: uuid.UUID, req: ExportValidationRequest
+    ) -> ExportValidationResponse:
+        self._get_project(project_id)
+        blockers: list[ExportValidationItem] = []
+        warnings: list[ExportValidationItem] = []
+
+        preset: ExportPreset | None = None
+        if req.preset_id is not None:
+            preset = self._db.get(ExportPreset, req.preset_id)
+            if preset is None:
+                blockers.append(
+                    ExportValidationItem(
+                        code="PRESET_NOT_FOUND",
+                        severity="blocker",
+                        message="Selected export preset was not found.",
+                        acknowledgable=False,
+                    )
+                )
+
+        clips: list[Clip] = []
+        if req.clip_ids:
+            clips = list(
+                self._db.scalars(
+                    select(Clip)
+                    .where(Clip.project_id == project_id, Clip.id.in_(req.clip_ids))
+                    .order_by(Clip.order_index.asc())
+                ).all()
+            )
+            found_ids = {c.id for c in clips}
+            for cid in req.clip_ids:
+                if cid not in found_ids:
+                    blockers.append(
+                        ExportValidationItem(
+                            code="CLIP_NOT_FOUND",
+                            severity="blocker",
+                            message=f"Clip {cid} not found in project.",
+                            clip_id=cid,
+                            acknowledgable=False,
+                        )
+                    )
+
+        preset_settings = preset.settings if preset else {}
+        max_duration_s = preset_settings.get("max_duration_s")
+        expected_orientations = preset_settings.get("expected_orientations") or []
+
+        for clip in clips:
+            if clip.review_status != "approved":
+                blockers.append(
+                    ExportValidationItem(
+                        code="CLIP_NOT_APPROVED",
+                        severity="blocker",
+                        message=(
+                            f"Clip '{clip.name}' is '{clip.review_status}'; approve before export."
+                        ),
+                        clip_id=clip.id,
+                        acknowledgable=False,
+                    )
+                )
+            clip_dur_s = (clip.end_ms - clip.start_ms) / 1000.0
+            if max_duration_s and clip_dur_s > float(max_duration_s):
+                warnings.append(
+                    ExportValidationItem(
+                        code="PRESET_DURATION_EXCEEDED",
+                        severity="warning",
+                        message=(
+                            f"Clip '{clip.name}' ({clip_dur_s:.1f}s) exceeds preset limit "
+                            f"({max_duration_s}s)."
+                        ),
+                        clip_id=clip.id,
+                        acknowledgable=True,
+                    )
+                )
+
+            ep = self._db.get(Episode, clip.episode_id)
+            if ep and ep.source_media_id:
+                src = self._db.get(MediaFile, ep.source_media_id)
+                if src:
+                    meta = src.extra_metadata or {}
+                    dw = int(meta.get("display_width") or src.width or 1280)
+                    dh = int(meta.get("display_height") or src.height or 720)
+                    orient = self._orientation_label(dw, dh)
+                    if expected_orientations and orient not in expected_orientations:
+                        warnings.append(
+                            ExportValidationItem(
+                                code="ORIENTATION_MISMATCH",
+                                severity="warning",
+                                message=(
+                                    f"Clip '{clip.name}' is {orient} ({dw}x{dh}), whereas preset "
+                                    f"'{preset.name if preset else ''}' targets "
+                                    f"{expected_orientations}. "
+                                    "Output will keep source orientation (D-016)."
+                                ),
+                                clip_id=clip.id,
+                                acknowledgable=True,
+                            )
+                        )
+
+        # Check subtitle entries in selected tracks
+        entries = list(
+            self._db.scalars(
+                select(SubtitleEntry).where(
+                    SubtitleEntry.track_id.in_(req.selected_track_ids),
+                    SubtitleEntry.deleted_at.is_(None),
+                    SubtitleEntry.status != "ignored",
+                )
+            ).all()
+        )
+        missing_trans = 0
+        qa_warns = 0
+        for e in entries:
+            if (e.source_text or "").strip() and not (e.translated_text or "").strip():
+                missing_trans += 1
+            if any(
+                f in (e.flags or [])
+                for f in ("TEXT_OVERFLOW", "BAD_TIME_RANGE", "TOO_MANY_LINES")
+            ):
+                qa_warns += 1
+
+        if missing_trans > 0:
+            warnings.append(
+                ExportValidationItem(
+                    code="MISSING_TRANSLATION",
+                    severity="warning",
+                    message=f"{missing_trans} subtitle entries have no Vietnamese translation yet.",
+                    acknowledgable=True,
+                )
+            )
+        if qa_warns > 0:
+            warnings.append(
+                ExportValidationItem(
+                    code="QA_FLAG_WARNING",
+                    severity="warning",
+                    message=f"{qa_warns} subtitle entries have QA warnings (overflow/timing).",
+                    acknowledgable=True,
+                )
+            )
+
+        if req.original_subtitle_mode == "cover_region" and not req.region_masks:
+            has_clip_masks = any(
+                bool((c.extra_metadata or {}).get("cover_regions")) for c in clips
+            )
+            if not has_clip_masks:
+                warnings.append(
+                    ExportValidationItem(
+                        code="NO_COVER_REGION",
+                        severity="warning",
+                        message=(
+                            "Original subtitle mode is cover_region but no region masks are set."
+                        ),
+                        acknowledgable=True,
+                    )
+                )
+
+        return ExportValidationResponse(
+            valid=len(blockers) == 0,
+            blockers=blockers,
+            warnings=warnings,
+        )
+
+    def create_batch_export(
+        self, project_id: uuid.UUID, req: BatchExportRequest
+    ) -> BatchExportResponse:
+        validation = self.validate_export(
+            project_id,
+            ExportValidationRequest(
+                clip_ids=req.clip_ids,
+                selected_track_ids=req.selected_track_ids,
+                preset_id=req.preset_id,
+                burn_mode=req.burn_mode,
+                original_subtitle_mode=req.original_subtitle_mode,
+                region_masks=req.region_masks,
+                style_settings=req.style_settings,
+            ),
+        )
+        if validation.blockers:
+            raise AppError(
+                "VALIDATION_ERROR",
+                validation.blockers[0].message,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                details={"blockers": [b.model_dump(mode="json") for b in validation.blockers]},
+            )
+        if validation.warnings and not req.validation_ack.get("acknowledged"):
+            raise AppError(
+                "VALIDATION_ACK_REQUIRED",
+                "Export has warnings that require acknowledgement before starting batch.",
+                status_code=status.HTTP_409_CONFLICT,
+                details={"warnings": [w.model_dump(mode="json") for w in validation.warnings]},
+            )
+
+        check_disk_preflight(self._settings.data_root_dir, self._settings.min_free_disk_mb)
+        entries = self._collect_export_entries(project_id, req.selected_track_ids)
+        preset = self._db.get(ExportPreset, req.preset_id) if req.preset_id else None
+        preset_settings = preset.settings if preset else {}
+
+        batch_id = uuid.uuid4()
+        clips = list(
+            self._db.scalars(
+                select(Clip)
+                .where(Clip.project_id == project_id, Clip.id.in_(req.clip_ids))
+                .order_by(Clip.order_index.asc())
+            ).all()
+        )
+        jobs: list[ExportJob] = []
+
+        for clip in clips:
+            ep = self._db.get(Episode, clip.episode_id)
+            if ep is None or ep.source_media_id is None:
+                raise AppError(
+                    "VALIDATION_ERROR",
+                    f"Clip '{clip.name}' has no source media on its episode.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
+            source_media = self._db.get(MediaFile, ep.source_media_id)
+            if source_media is None:
+                raise AppError(
+                    "NOT_FOUND", "Source media not found.", status_code=status.HTTP_404_NOT_FOUND
+                )
+
+            meta = source_media.extra_metadata or {}
+            disp_w = int(meta.get("display_width") or source_media.width or 1280)
+            disp_h = int(meta.get("display_height") or source_media.height or 720)
+            target_w, target_h = compute_target_display_dimensions(
+                disp_w,
+                disp_h,
+                preset_settings.get("max_width"),
+                preset_settings.get("max_height"),
+            )
+
+            clip_meta = clip.extra_metadata or {}
+            style_dict = {
+                **req.style_settings.model_dump(),
+                **(clip_meta.get("style_override") or {}),
+            }
+            style_cfg = SubtitleStyleConfig(
+                font_name=str(style_dict.get("font_name", "Noto Sans")),
+                font_size_pct=float(style_dict.get("font_size_pct", 4.8)),
+                primary_color=str(style_dict.get("primary_color", "#FFFFFF")),
+                outline_color=str(style_dict.get("outline_color", "#000000")),
+                outline=float(style_dict.get("outline", 2.2)),
+                shadow=float(style_dict.get("shadow", 1.0)),
+                alignment=int(style_dict.get("alignment", 2)),
+                margin_v_pct=float(style_dict.get("margin_v_pct", 5.5)),
+            )
+
+            rebased = rebase_entries_for_clip(entries, clip.start_ms, clip.end_ms)
+            export_id = uuid.uuid4()
+            ass_key = f"projects/{project_id}/exports/{export_id}.ass"
+            ass_path = (self._settings.data_root_dir / ass_key).resolve()
+            ass_path.parent.mkdir(parents=True, exist_ok=True)
+            ass_path.write_text(
+                render_ass(
+                    rebased, display_width=target_w, display_height=target_h, style=style_cfg
+                ),
+                encoding="utf-8-sig",
+            )
+
+            clip_masks = clip_meta.get("cover_regions")
+            region_masks = (
+                clip_masks if clip_masks else [m.model_dump() for m in req.region_masks]
+            )
+
+            job = ExportJob(
+                id=export_id,
+                project_id=project_id,
+                clip_id=clip.id,
+                preset_id=req.preset_id,
+                batch_id=batch_id,
+                status="queued",
+                selected_track_ids=[str(tid) for tid in req.selected_track_ids],
+                format="mp4",
+                container=str(preset_settings.get("container") or req.container),
+                burn_mode=req.burn_mode,
+                is_preview=False,
+                time_range_ms={"start_ms": clip.start_ms, "end_ms": clip.end_ms},
+                original_subtitle_mode=req.original_subtitle_mode,
+                region_masks=region_masks,
+                style_settings={
+                    **style_dict,
+                    "source_media_id": str(source_media.id),
+                    "ass_storage_key": ass_key,
+                    "use_nvenc": req.use_nvenc,
+                    "crf": int(preset_settings.get("crf") or req.crf),
+                    "max_width": preset_settings.get("max_width"),
+                    "max_height": preset_settings.get("max_height"),
+                    "max_fps": preset_settings.get("max_fps"),
+                    "gop_s": preset_settings.get("gop_s"),
+                    "audio_stream_index": req.audio_stream_index,
+                },
+                validation_ack=req.validation_ack,
+            )
+            self._db.add(job)
+            jobs.append(job)
+
+        self._db.commit()
+        for job in jobs:
+            self._execution.enqueue(
+                "worker.export.render", kwargs={"export_id": str(job.id)}, queue="export"
+            )
+            self._db.refresh(job)
+
+        return BatchExportResponse(batch_id=batch_id, jobs=jobs)
+
+    def get_batch_status(self, batch_id: uuid.UUID) -> BatchExportStatusResponse:
+        jobs = list(
+            self._db.scalars(
+                select(ExportJob)
+                .where(ExportJob.batch_id == batch_id)
+                .order_by(ExportJob.created_at.asc())
+            ).all()
+        )
+        if not jobs:
+            raise AppError(
+                "NOT_FOUND", "Export batch not found.", status_code=status.HTTP_404_NOT_FOUND
+            )
+        return BatchExportStatusResponse(
+            batch_id=batch_id,
+            total=len(jobs),
+            completed=sum(1 for j in jobs if j.status == "completed"),
+            failed=sum(1 for j in jobs if j.status == "failed"),
+            running=sum(1 for j in jobs if j.status == "running"),
+            queued=sum(1 for j in jobs if j.status == "queued"),
+            jobs=jobs,
+        )

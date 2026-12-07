@@ -141,6 +141,9 @@ export interface SubtitleStyleSettings {
 export interface ExportJob {
   id: string;
   project_id: string;
+  clip_id?: string | null;
+  preset_id?: string | null;
+  batch_id?: string | null;
   status: string;
   format: "srt" | "ass" | "mp4";
   burn_mode: "hard" | "soft_mux";
@@ -148,6 +151,121 @@ export interface ExportJob {
   video_encoder: string | null;
   output_media_file_id: string | null;
   error_message: string | null;
+}
+
+export interface RegionMaskInput {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fill: "solid" | "blur" | "brand_strip";
+  color?: string;
+  start_ms?: number | null;
+  end_ms?: number | null;
+}
+
+export interface Clip {
+  id: string;
+  project_id: string;
+  episode_id: string;
+  name: string;
+  title: string | null;
+  start_ms: number;
+  end_ms: number;
+  order_index: number;
+  part_index: number;
+  source: string;
+  review_status: "proposed" | "approved" | "rejected";
+  boundary_info: Record<string, unknown>;
+  flags: string[];
+  extra_metadata: Record<string, unknown>;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SafeZoneConfig {
+  top_pct: number;
+  bottom_pct: number;
+  left_pct: number;
+  right_pct: number;
+}
+
+export interface ExportPreset {
+  id: string;
+  name: string;
+  scope: "builtin" | "user";
+  settings: {
+    key?: string;
+    platform?: string;
+    container?: string;
+    crf?: number;
+    max_width?: number | null;
+    max_height?: number | null;
+    max_duration_s?: number | null;
+    max_size_mb?: number | null;
+    expected_orientations?: string[];
+    safe_zone?: SafeZoneConfig;
+    [key: string]: unknown;
+  };
+  source_note: string | null;
+  verified_on: string | null;
+}
+
+export interface StylePreset {
+  id: string;
+  name: string;
+  scope: "builtin" | "user";
+  orientation_hint: string | null;
+  settings: SubtitleStyleSettings;
+}
+
+export interface ExportValidationItem {
+  code: string;
+  severity: "blocker" | "warning";
+  message: string;
+  clip_id: string | null;
+  acknowledgable: boolean;
+}
+
+export interface ExportValidationResponse {
+  valid: boolean;
+  blockers: ExportValidationItem[];
+  warnings: ExportValidationItem[];
+}
+
+export interface BatchExportResponse {
+  batch_id: string;
+  jobs: ExportJob[];
+}
+
+export interface BatchExportStatusResponse {
+  batch_id: string;
+  total: number;
+  completed: number;
+  failed: number;
+  running: number;
+  queued: number;
+  jobs: ExportJob[];
+}
+
+export interface PostMetadata {
+  id: string;
+  project_id: string;
+  clip_id: string | null;
+  platform_label: string;
+  title: string;
+  description: string;
+  hashtags: string[];
+  status: "draft" | "ready" | "published";
+}
+
+export interface PostMetadataSuggestResponse {
+  platform_label: string;
+  title: string;
+  description: string;
+  hashtags: string[];
+  used_llm: boolean;
 }
 
 export interface ProviderHealthItem {

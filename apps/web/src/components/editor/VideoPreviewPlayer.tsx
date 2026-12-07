@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import type { SubtitleStyleSettings } from "@/lib/api/types";
+import type { RegionMaskInput, SafeZoneConfig, SubtitleStyleSettings } from "@/lib/api/types";
 
 interface VideoPreviewPlayerProps {
   projectId: string;
@@ -12,6 +12,8 @@ interface VideoPreviewPlayerProps {
   style: SubtitleStyleSettings;
   seekMs: number | null;
   onTimeUpdateMs?: (ms: number) => void;
+  safeZone?: SafeZoneConfig | null;
+  coverRegions?: RegionMaskInput[];
 }
 
 export function VideoPreviewPlayer({
@@ -23,6 +25,8 @@ export function VideoPreviewPlayer({
   style,
   seekMs,
   onTimeUpdateMs,
+  safeZone = null,
+  coverRegions = [],
 }: VideoPreviewPlayerProps): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -92,7 +96,7 @@ export function VideoPreviewPlayer({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-black dark:border-slate-800">
+    <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-black dark:border-slate-800">
       <video
         ref={videoRef}
         src={`/api/proxy/media/${encodeURIComponent(mediaId)}/stream`}
@@ -101,6 +105,35 @@ export function VideoPreviewPlayer({
         onTimeUpdate={(e) => onTimeUpdateMs?.(Math.round(e.currentTarget.currentTime * 1000))}
         className="mx-auto max-h-[420px] w-full object-contain"
       />
+      {safeZone && (
+        <div
+          aria-label="Safe-zone guide overlay"
+          className="pointer-events-none absolute inset-0"
+        >
+          <div
+            className="absolute border-2 border-dashed border-amber-400/80 bg-amber-400/5"
+            style={{
+              top: `${safeZone.top_pct}%`,
+              bottom: `${safeZone.bottom_pct}%`,
+              left: `${safeZone.left_pct}%`,
+              right: `${safeZone.right_pct}%`,
+            }}
+          />
+        </div>
+      )}
+      {coverRegions.map((mask, idx) => (
+        <div
+          key={`${idx}-${mask.x}-${mask.y}`}
+          aria-label={`Cover region ${idx + 1}`}
+          className="pointer-events-none absolute border border-rose-400/90 bg-rose-500/20"
+          style={{
+            left: `${mask.x * 100}%`,
+            top: `${mask.y * 100}%`,
+            width: `${mask.w * 100}%`,
+            height: `${mask.h * 100}%`,
+          }}
+        />
+      ))}
     </div>
   );
 }

@@ -1,16 +1,26 @@
 import type {
   ApiErrorEnvelope,
+  BatchExportResponse,
+  BatchExportStatusResponse,
   CapabilitiesResponse,
+  Clip,
   ExportJob,
+  ExportPreset,
+  ExportValidationResponse,
   HealthResponse,
   JobFanoutResponse,
   MediaFile,
   MediaListResponse,
+  PostMetadata,
+  PostMetadataSuggestResponse,
   ProcessingJob,
   Project,
   ProjectCreateInput,
   ProjectDeleteResponse,
   ProjectListResponse,
+  RegionMaskInput,
+  RightsStatus,
+  StylePreset,
   SubtitleEntry,
   SubtitleEntryListResponse,
   SubtitleStyleSettings,
@@ -239,5 +249,151 @@ export const apiClient = {
 
   getExport(exportId: string): Promise<ExportJob> {
     return apiFetch<ExportJob>(`/exports/${encodeURIComponent(exportId)}`);
+  },
+
+  updateProject(
+    projectId: string,
+    payload: {
+      name?: string;
+      rights_status?: RightsStatus;
+      rights_note?: string | null;
+    },
+  ): Promise<Project> {
+    return apiFetch<Project>(`/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listClips(projectId: string, episodeId?: string): Promise<Clip[]> {
+    const qs = episodeId ? `?episode_id=${encodeURIComponent(episodeId)}` : "";
+    return apiFetch<Clip[]>(`/projects/${encodeURIComponent(projectId)}/clips${qs}`);
+  },
+
+  createClip(
+    projectId: string,
+    payload: {
+      episode_id?: string;
+      name: string;
+      title?: string | null;
+      start_ms: number;
+      end_ms: number;
+      review_status?: "proposed" | "approved" | "rejected";
+      cover_regions?: RegionMaskInput[];
+      auto_snap_subtitles?: boolean;
+    },
+  ): Promise<Clip> {
+    return apiFetch<Clip>(`/projects/${encodeURIComponent(projectId)}/clips`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateClip(
+    clipId: string,
+    payload: {
+      name?: string;
+      title?: string | null;
+      start_ms?: number;
+      end_ms?: number;
+      review_status?: "proposed" | "approved" | "rejected";
+      cover_regions?: RegionMaskInput[];
+      auto_snap_subtitles?: boolean;
+    },
+  ): Promise<Clip> {
+    return apiFetch<Clip>(`/clips/${encodeURIComponent(clipId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteClip(clipId: string): Promise<void> {
+    return apiFetch<void>(`/clips/${encodeURIComponent(clipId)}`, { method: "DELETE" });
+  },
+
+  listExportPresets(): Promise<ExportPreset[]> {
+    return apiFetch<ExportPreset[]>("/export-presets");
+  },
+
+  listStylePresets(): Promise<StylePreset[]> {
+    return apiFetch<StylePreset[]>("/style-presets");
+  },
+
+  validateExport(
+    projectId: string,
+    payload: {
+      clip_ids: string[];
+      selected_track_ids: string[];
+      preset_id?: string | null;
+      burn_mode: "hard" | "soft_mux";
+      original_subtitle_mode: "keep" | "cover_region" | "disable_embedded";
+      region_masks: RegionMaskInput[];
+      style_settings: SubtitleStyleSettings;
+    },
+  ): Promise<ExportValidationResponse> {
+    return apiFetch<ExportValidationResponse>(
+      `/projects/${encodeURIComponent(projectId)}/exports/validate`,
+      { method: "POST", body: JSON.stringify(payload) },
+    );
+  },
+
+  createBatchExport(
+    projectId: string,
+    payload: {
+      clip_ids: string[];
+      selected_track_ids: string[];
+      preset_id?: string | null;
+      burn_mode: "hard" | "soft_mux";
+      original_subtitle_mode: "keep" | "cover_region" | "disable_embedded";
+      region_masks: RegionMaskInput[];
+      style_settings: SubtitleStyleSettings;
+      use_nvenc: boolean;
+      validation_ack: Record<string, unknown>;
+    },
+  ): Promise<BatchExportResponse> {
+    return apiFetch<BatchExportResponse>(
+      `/projects/${encodeURIComponent(projectId)}/exports/batch`,
+      { method: "POST", body: JSON.stringify(payload) },
+    );
+  },
+
+  getBatchStatus(batchId: string): Promise<BatchExportStatusResponse> {
+    return apiFetch<BatchExportStatusResponse>(
+      `/export-batches/${encodeURIComponent(batchId)}`,
+    );
+  },
+
+  listPostMetadata(projectId: string, clipId?: string): Promise<PostMetadata[]> {
+    const qs = clipId ? `?clip_id=${encodeURIComponent(clipId)}` : "";
+    return apiFetch<PostMetadata[]>(
+      `/projects/${encodeURIComponent(projectId)}/post-metadata${qs}`,
+    );
+  },
+
+  upsertPostMetadata(
+    projectId: string,
+    payload: {
+      clip_id?: string | null;
+      platform_label: string;
+      title: string;
+      description: string;
+      hashtags: string[];
+      status: "draft" | "ready" | "published";
+    },
+  ): Promise<PostMetadata> {
+    return apiFetch<PostMetadata>(`/projects/${encodeURIComponent(projectId)}/post-metadata`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  suggestPostMetadata(
+    projectId: string,
+    payload: { clip_id?: string | null; episode_id?: string | null; platform_label: string },
+  ): Promise<PostMetadataSuggestResponse> {
+    return apiFetch<PostMetadataSuggestResponse>(
+      `/projects/${encodeURIComponent(projectId)}/post-metadata/suggest`,
+      { method: "POST", body: JSON.stringify(payload) },
+    );
   },
 };

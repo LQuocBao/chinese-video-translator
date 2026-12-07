@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import type {
+  Clip,
+  ExportPreset,
   MediaFile,
   Project,
+  StylePreset,
   SubtitleEntry,
   SubtitleStyleSettings,
   SubtitleTrack,
@@ -21,6 +24,9 @@ export interface WorkspaceState {
   project: Project | null;
   mediaList: MediaFile[];
   tracks: SubtitleTrack[];
+  clips: Clip[];
+  exportPresets: ExportPreset[];
+  stylePresets: StylePreset[];
   activeTrackId: string | null;
   visibleTrackIds: string[];
   entries: SubtitleEntry[];
@@ -40,6 +46,8 @@ export interface WorkspaceState {
   setSearch: (q: string) => void;
   setQaFilter: (f: "all" | "flagged" | "untranslated") => void;
   setStyle: (next: SubtitleStyleSettings) => void;
+  setProject: (next: Project) => void;
+  refreshClips: () => Promise<void>;
   refresh: () => Promise<void>;
   uploadVideo: (file: File) => Promise<void>;
   runAsr: () => Promise<void>;
@@ -69,6 +77,9 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
   const [project, setProject] = useState<Project | null>(null);
   const [mediaList, setMediaList] = useState<MediaFile[]>([]);
   const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [exportPresets, setExportPresets] = useState<ExportPreset[]>([]);
+  const [stylePresets, setStylePresets] = useState<StylePreset[]>([]);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [visibleTrackIds, setVisibleTrackIds] = useState<string[]>([]);
   const [entries, setEntries] = useState<SubtitleEntry[]>([]);
@@ -88,18 +99,29 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
     setEntries(res.items);
   }, []);
 
+  const refreshClips = useCallback(async () => {
+    const cls = await apiClient.listClips(projectId);
+    setClips(cls);
+  }, [projectId]);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [proj, med, trk] = await Promise.all([
+      const [proj, med, trk, cls, expP, styP] = await Promise.all([
         apiClient.getProject(projectId),
         apiClient.listMedia(projectId),
         apiClient.listTracks(projectId),
+        apiClient.listClips(projectId),
+        apiClient.listExportPresets(),
+        apiClient.listStylePresets(),
       ]);
       setProject(proj);
       setMediaList(med.items);
       setTracks(trk.items);
+      setClips(cls);
+      setExportPresets(expP);
+      setStylePresets(styP);
 
       const defaultVisible = trk.items.filter((t) => t.is_visible_default).map((t) => t.id);
       setVisibleTrackIds((prev) => (prev.length > 0 ? prev : defaultVisible));
@@ -352,6 +374,9 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
     project,
     mediaList,
     tracks,
+    clips,
+    exportPresets,
+    stylePresets,
     activeTrackId,
     visibleTrackIds,
     entries: filteredEntries,
@@ -371,6 +396,8 @@ export function useProjectWorkspace(projectId: string): WorkspaceState {
     setSearch,
     setQaFilter,
     setStyle,
+    setProject,
+    refreshClips,
     refresh,
     uploadVideo,
     runAsr,
