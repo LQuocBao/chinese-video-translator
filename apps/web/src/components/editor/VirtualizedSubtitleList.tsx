@@ -70,8 +70,10 @@ export function VirtualizedSubtitleList({
                 right: 0,
                 height: ROW_HEIGHT,
               }}
-              className={`border-b border-slate-200 p-3 transition-colors dark:border-slate-800 ${
-                isSelected ? "bg-blue-50/70 dark:bg-blue-950/30" : ""
+              className={`cursor-pointer border-b border-slate-200 p-3 transition-colors dark:border-slate-800 ${
+                isSelected
+                  ? "bg-blue-50/70 dark:bg-blue-950/30"
+                  : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
               }`}
             >
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">

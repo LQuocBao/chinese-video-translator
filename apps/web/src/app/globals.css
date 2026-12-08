@@ -1,2 +1,35 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tailwind v4 preflight resets <button> to `cursor: default`.
+ * Restore a pointer cursor for every interactive control so users can
+ * tell what is clickable, and show `not-allowed` when it is disabled.
+ */
+@layer base {
+  button,
+  [role="button"],
+  select,
+  summary,
+  label[for],
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="color"],
+  input[type="file"],
+  input[type="range"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled,
+  input:disabled,
+  label:has(input:disabled) {
+    cursor: not-allowed;
+  }
+}
