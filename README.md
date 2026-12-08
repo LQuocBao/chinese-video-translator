@@ -79,6 +79,12 @@ flowchart LR
 - **FFmpeg / ffprobe** on `PATH` (`winget install --id Gyan.FFmpeg -e`)
 - *(Optional)* NVIDIA GPU with CUDA drivers for NVENC / faster-whisper / PaddleOCR
 
+### Quick 1-Command Launch (All Services)
+```powershell
+.\scripts\start_dev.ps1   # Starts Docker, migrations, API, Workers, and Next.js
+.\scripts\stop_dev.ps1    # Stops all launched local processes
+```
+
 ### 1. Configure Environment
 ```powershell
 Copy-Item .env.example .env
